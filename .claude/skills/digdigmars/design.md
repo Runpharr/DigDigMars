@@ -22,7 +22,7 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 ## MVP choices (2026-12-02, made while building; change freely)
 
 - **Landing pad:** the Surface Depot sits on the first 3 columns. That pad can't be drilled, so the Emergency Recall always lands on solid ground.
-- **The Depot panel** opens by itself when the CyberRig lands back at the Surface. Sell, Refuel, Repair and Upgrades are all on it.
+- **The Depot panel** opens by itself when the CyberRig lands back at the Surface. Sell, Refuel, Repair and Upgrades are all on it. When it opens by itself, DIG! stays greyed out for 1 second so a thumb still on the D-pad can't close it by accident (playtest fix, 2026-12-02).
 - **The Boss's free Fuel:** if the Astronaut is broke and below 30 Fuel, refuelling tops up to 30 for free, so the game can never get stuck.
 - **Emergency Recall** never takes HypeCoin below 0.
 - **Shaft persistence:** every dug tile is saved, so the Shaft is still there on the next Run (until Earthquakes exist).

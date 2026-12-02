@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, SAFE_MARGIN, UPGRADES, type GemId, type UpgradeId } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH, DEPOT_CLOSE_LOCK_MS, SAFE_MARGIN, UPGRADES, type GemId, type UpgradeId } from '../config';
 import { EVENTS, REG } from '../events';
 import {
   buyUpgrade, cargoCount, cargoValue, gemDef, refuel, refuelQuote, repair, repairQuote, rigStats,
@@ -32,6 +32,8 @@ export class UIScene extends Phaser.Scene {
   private coinText!: Phaser.GameObjects.Text;
   private shopButton!: Button;
   private shop!: Phaser.GameObjects.Container;
+  private digButton!: Button;
+  private closeLockedUntil = 0;
   private shopRefresh: Array<() => void> = [];
   private toastY = 0;
 
@@ -58,7 +60,7 @@ export class UIScene extends Phaser.Scene {
     this.makeShop();
 
     const onToast = (msg: string, color?: string) => this.toast(msg, color);
-    const onArrived = () => this.openShop();
+    const onArrived = () => this.openShop(true);
     this.game.events.on(EVENTS.toast, onToast);
     this.game.events.on(EVENTS.arrivedSurface, onArrived);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -207,6 +209,7 @@ export class UIScene extends Phaser.Scene {
       fontSize: 44,
     });
     items.push(dig);
+    this.digButton = dig;
 
     this.shop = this.add.container(0, 0, items).setDepth(100).setVisible(false);
 
@@ -259,9 +262,15 @@ export class UIScene extends Phaser.Scene {
     for (const fn of this.shopRefresh) fn();
   }
 
-  private openShop() {
+  /** `landed`: opened by itself on arrival, so closing waits DEPOT_CLOSE_LOCK_MS in case a thumb is still on the D-pad. */
+  private openShop(landed = false) {
     if (this.shop.visible) return;
     this.refreshShop();
+    if (landed) {
+      this.closeLockedUntil = this.time.now + DEPOT_CLOSE_LOCK_MS;
+      this.digButton.setEnabled(false);
+      this.time.delayedCall(DEPOT_CLOSE_LOCK_MS, () => this.digButton.setEnabled(true));
+    }
     this.shop.setVisible(true);
     this.dpad.setVisible(false);
     this.dpad.enabled = false;
@@ -269,7 +278,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   private closeShop() {
-    if (!this.shop.visible) return;
+    if (!this.shop.visible || this.time.now < this.closeLockedUntil) return;
     this.shop.setVisible(false);
     this.dpad.setVisible(true);
     this.dpad.enabled = true;

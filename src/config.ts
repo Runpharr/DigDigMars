@@ -54,6 +54,7 @@ export const RESCUE_FEE = 60; // charged on every Emergency Recall
 export const BROKEN_HULL_REPAIR_BILL = 120; // added when the Hull broke
 export const FREE_FUEL_FLOOR = 30; // the Boss tops Fuel up to this, free, when the Astronaut is broke
 export const AUTOSAVE_MS = 10_000;
+export const DEPOT_CLOSE_LOCK_MS = 1000; // after the Depot opens by itself on landing, it can't be closed this long (a thumb still on the D-pad)
 
 // ---- Layers ----
 export type GemId = 'rustQuartz' | 'dustOpal' | 'iceSapphire' | 'ironGarnet' | 'magmaRuby' | 'coreDiamond';
