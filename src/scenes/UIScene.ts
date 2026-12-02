@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, DEPOT_CLOSE_LOCK_MS, SAFE_MARGIN, UPGRADES, type GemId, type UpgradeId } from '../config';
+import {
+  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, GAME_HEIGHT, GAME_WIDTH, SAFE_MARGIN, UPGRADES, type GemId, type UpgradeId,
+} from '../config';
 import { EVENTS, REG } from '../events';
 import {
   buyUpgrade, cargoCount, cargoValue, gemDef, refuel, refuelQuote, repair, repairQuote, rigStats,
   sellAll, upgradePrice,
 } from '../systems/economy';
+import { buyEscapeBore } from '../systems/escapeBore';
 import type { Profile } from '../systems/profile';
 import { cargoWeight } from '../systems/run';
 import { saveProfile } from '../systems/save';
@@ -31,6 +34,8 @@ export class UIScene extends Phaser.Scene {
   private depthText!: Phaser.GameObjects.Text;
   private coinText!: Phaser.GameObjects.Text;
   private shopButton!: Button;
+  private boreButton!: Button;
+  private boreArmedUntil = 0;
   private shop!: Phaser.GameObjects.Container;
   private digButton!: Button;
   private closeLockedUntil = 0;
@@ -57,6 +62,11 @@ export class UIScene extends Phaser.Scene {
     this.shopButton = new Button(this, W - SAFE_MARGIN - 120, H - SAFE_MARGIN - 70, 230, 110, 'DEPOT', () =>
       this.openShop(),
     );
+    // Underground only, while carrying one. Tap to arm, tap again to fire, so a stray tap can't waste it.
+    this.boreButton = new Button(this, W - SAFE_MARGIN - 120, H - SAFE_MARGIN - 70, 230, 110, 'BORE', () => this.tapBore(), {
+      fill: 0x8e44ad,
+      fontSize: 34,
+    });
     this.makeShop();
 
     const onToast = (msg: string, color?: string) => this.toast(msg, color);
@@ -73,6 +83,18 @@ export class UIScene extends Phaser.Scene {
       else if (this.registry.get(REG.atSurface)) this.openShop();
     });
     this.input.keyboard?.on('keydown-ESC', () => this.closeShop());
+    this.input.keyboard?.on('keydown-B', () => {
+      if (this.boreButton.visible) this.tapBore();
+    });
+  }
+
+  private tapBore() {
+    if (this.time.now < this.boreArmedUntil) {
+      this.boreArmedUntil = 0;
+      this.game.events.emit(EVENTS.fireBore);
+    } else {
+      this.boreArmedUntil = this.time.now + ESCAPE_BORE_ARM_MS;
+    }
   }
 
   update() {
@@ -84,6 +106,10 @@ export class UIScene extends Phaser.Scene {
     this.depthText.setText(`${this.registry.get(REG.depth) ?? 0} m`);
     this.coinText.setText(`${Math.floor(p.hypeCoin)} HC`);
     this.shopButton.setVisible(!this.shop.visible && !!this.registry.get(REG.atSurface));
+    const canBore = p.escapeBore && (this.registry.get(REG.depth) ?? 0) > 0 && !this.shop.visible && !this.registry.get(REG.boring);
+    this.boreButton.setVisible(canBore);
+    if (!canBore) this.boreArmedUntil = 0;
+    this.boreButton.setText(this.time.now < this.boreArmedUntil ? 'FIRE!' : 'BORE');
   }
 
   // ---------- HUD ----------
@@ -177,22 +203,22 @@ export class UIScene extends Phaser.Scene {
       return b;
     };
 
-    const sell = wide(290, () => {
+    const sell = wide(280, () => {
       const earned = sellAll(this.profile);
       after(`Sold for ${earned} HypeCoin!`);
     });
-    const fuel = wide(395, () => {
+    const fuel = wide(375, () => {
       const q = refuel(this.profile, rigStats(this.profile.upgrades));
       after(q.cost === 0 && q.amount > 0 ? 'The Boss spotted you some Fuel.' : undefined);
     });
-    const fix = wide(500, () => {
+    const fix = wide(470, () => {
       repair(this.profile, rigStats(this.profile.upgrades));
       after();
     });
 
-    text(W / 2, 585, 28).setText('UPGRADES');
+    text(W / 2, 548, 28).setText('UPGRADES');
     const upgradeRows = UPGRADES.map((def, i) => {
-      const y = 670 + i * 105;
+      const y = 625 + i * 95;
       const name = text(70, y - 16, 28, '#ffffff', 0);
       const detail = text(70, y + 20, 22, '#ffd0a8', 0);
       const buy = new Button(this, W - 190, y, 240, 92, '', () => {
@@ -204,6 +230,16 @@ export class UIScene extends Phaser.Scene {
       items.push(buy);
       return { def, name, detail, buy };
     });
+
+    // The Escape Bore: a one-use item, not an Upgrade
+    const boreY = 625 + UPGRADES.length * 95;
+    const boreName = text(70, boreY - 16, 28, '#e0b3ff', 0);
+    const boreDetail = text(70, boreY + 20, 22, '#ffd0a8', 0);
+    boreDetail.setText(`${ESCAPE_BORE_RISE} m straight up, Gems and all`);
+    const boreBuy = new Button(this, W - 190, boreY, 240, 92, '', () => {
+      if (buyEscapeBore(this.profile)) after('Escape Bore loaded! Tap BORE underground.');
+    }, { fill: 0x8e44ad, fontSize: 28 });
+    items.push(boreBuy);
 
     const dig = new Button(this, W / 2, H - SAFE_MARGIN - 80, W - 120, 110, 'DIG!', () => this.closeShop(), {
       fontSize: 44,
@@ -244,6 +280,11 @@ export class UIScene extends Phaser.Scene {
           row.detail.setText(price === null ? `${now} (max)` : `${now} → ${this.formatStat(row.def.id, row.def.levels[level + 1])}`);
           row.buy.setText(price === null ? 'MAX' : `${price} HC`).setEnabled(price !== null && p.hypeCoin >= price);
         }
+
+        boreName.setText(p.escapeBore ? 'Escape Bore  (carrying 1)' : 'Escape Bore');
+        boreBuy
+          .setText(p.escapeBore ? 'LOADED' : `${ESCAPE_BORE_PRICE} HC`)
+          .setEnabled(!p.escapeBore && p.hypeCoin >= ESCAPE_BORE_PRICE);
       },
     ];
   }

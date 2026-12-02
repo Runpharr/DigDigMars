@@ -13,6 +13,7 @@ export interface Profile {
   hull: number;
   cargo: Cargo;
   dug: number[]; // tiles carved out of the Shaft, as depth * WORLD_COLS + col
+  escapeBore: boolean; // carrying an Escape Bore (only one at a time)
 }
 
 export function freshProfile(seed: number): Profile {
@@ -26,5 +27,6 @@ export function freshProfile(seed: number): Profile {
     hull: start('hull'),
     cargo: {},
     dug: [],
+    escapeBore: false,
   };
 }

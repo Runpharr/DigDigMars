@@ -9,6 +9,7 @@ import { BOULDER_VARIANTS, MASK, ROCK_VARIANTS, TILE } from '../art/tileArt';
 import { applyRigLook } from '../entities/rigTexture';
 import { EVENTS, REG, type Stick } from '../events';
 import { rigStats } from '../systems/economy';
+import { planEscapeBore } from '../systems/escapeBore';
 import type { Profile } from '../systems/profile';
 import { hash3 } from '../systems/rng';
 import {
@@ -146,8 +147,13 @@ export class GameScene extends Phaser.Scene {
 
     // When an Upgrade is bought, the CyberRig's look changes.
     const onUpgraded = () => applyRigLook(this.rig, this.profile.upgrades);
+    const onFireBore = () => this.fireEscapeBore();
     this.game.events.on(EVENTS.upgraded, onUpgraded);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(EVENTS.upgraded, onUpgraded));
+    this.game.events.on(EVENTS.fireBore, onFireBore);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(EVENTS.upgraded, onUpgraded);
+      this.game.events.off(EVENTS.fireBore, onFireBore);
+    });
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, worldW, worldH);
@@ -163,6 +169,7 @@ export class GameScene extends Phaser.Scene {
 
     this.registry.set(REG.atSurface, true);
     this.registry.set(REG.depth, 0);
+    this.registry.set(REG.boring, false);
   }
 
   update(_time: number, delta: number) {
@@ -411,6 +418,71 @@ export class GameScene extends Phaser.Scene {
       this.registry.set(REG.depth, 0);
       this.persist();
       this.game.events.emit(EVENTS.arrivedSurface);
+    });
+  }
+
+  /**
+   * The Escape Bore: a white flash and a roar, then the CyberRig is 500 m higher (or at the Depot)
+   * with all its Gems, and a new vertical stretch of Shaft below it. Blasts through Boulders;
+   * Gems in the way are destroyed.
+   */
+  private fireEscapeBore() {
+    const row = Math.floor(this.rig.y / T);
+    const fromDepth = row - SKY_ROWS;
+    if (this.busy || this.drill || !this.profile.escapeBore || fromDepth < 1) return;
+    const col = Math.floor(this.rig.x / T);
+    const plan = planEscapeBore(col, fromDepth, (d) => this.solidAt(col, d));
+    this.profile.escapeBore = false;
+
+    this.busy = true;
+    this.registry.set(REG.boring, true);
+    const body = this.rig.body as Phaser.Physics.Arcade.Body;
+    body.setVelocity(0, 0);
+    body.setAcceleration(0, 0);
+    body.moves = false;
+    this.collider.active = false;
+    this.dust.emitting = false;
+    this.rig.setAngle(0);
+    this.flame.emitting = true;
+    this.sparks.explode(30, this.rig.x, this.rig.y + 20);
+    const cam = this.cameras.main;
+    cam.shake(450, 0.015);
+    this.tweens.add({ targets: this.rig, y: this.rig.y - 40, duration: 300, ease: 'Quad.easeIn' });
+
+    this.time.delayedCall(320, () => {
+      cam.flash(500, 255, 240, 220);
+      for (const d of plan.carve) {
+        const key = d * WORLD_COLS + col;
+        if (!this.dug.has(key)) {
+          this.dug.add(key);
+          this.profile.dug.push(key);
+        }
+        this.ground.removeTileAt(col, SKY_ROWS + d);
+        this.gems.removeTileAt(col, SKY_ROWS + d);
+      }
+      for (const d of plan.carve) {
+        this.refreshBack(col, d);
+        this.refreshBack(col - 1, d);
+        this.refreshBack(col + 1, d);
+      }
+      this.refreshBack(col, plan.landDepth + 1);
+
+      const to = plan.reachesSurface ? this.spawnPoint() : { x: col * T + T / 2, y: (SKY_ROWS + plan.landDepth) * T + T / 2 };
+      this.ensureChunks(plan.landDepth);
+      this.tweens.killTweensOf(this.rig); // the lift-off nudge must not drag it back after the jump
+      this.rig.setPosition(to.x, to.y);
+      body.reset(to.x, to.y);
+      body.moves = true;
+      this.collider.active = true;
+      this.flame.emitting = false;
+      this.prevVy = 0;
+      this.wasOnGround = true;
+      cam.centerOn(to.x, to.y + CAMERA_LEAD);
+      this.busy = false;
+      this.registry.set(REG.boring, false);
+      this.toast(plan.reachesSurface ? 'Escape Bore! Straight home.' : `Escape Bore! Up ${fromDepth - plan.landDepth} m`, '#e0b3ff');
+      this.persist();
+      // Arriving at the Surface is picked up by afterMove (it opens the Depot) on the next frame.
     });
   }
 

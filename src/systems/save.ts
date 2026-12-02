@@ -75,6 +75,7 @@ function sanitize(raw: Record<string, unknown>, newSeed: number): Profile {
     hull: num(raw.hull, base.hull),
     cargo,
     dug,
+    escapeBore: raw.escapeBore === true,
   };
 }
 

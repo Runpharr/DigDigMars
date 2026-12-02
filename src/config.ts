@@ -54,6 +54,11 @@ export const RESCUE_FEE = 60; // charged on every Emergency Recall
 export const BROKEN_HULL_REPAIR_BILL = 120; // added when the Hull broke
 export const FREE_FUEL_FLOOR = 30; // the Boss tops Fuel up to this, free, when the Astronaut is broke
 export const AUTOSAVE_MS = 10_000;
+
+// ---- Escape Bore: a one-use blast straight up, Gems and all ----
+export const ESCAPE_BORE_PRICE = 300; // HypeCoin; about two early hauls
+export const ESCAPE_BORE_RISE = 500; // m blasted upward; from shallower than this it reaches the Surface
+export const ESCAPE_BORE_ARM_MS = 2000; // tap BORE, then tap again within this long to fire
 export const DEPOT_CLOSE_LOCK_MS = 1000; // after the Depot opens by itself on landing, it can't be closed this long (a thumb still on the D-pad)
 
 // ---- Layers ----

@@ -6,12 +6,14 @@ export const REG = {
   atSurface: 'atSurface', // boolean: the CyberRig is parked at the Surface
   shopOpen: 'shopOpen', // boolean: the Surface panel is showing
   depth: 'depth', // number: current depth in m
+  boring: 'boring', // boolean: an Escape Bore blast is under way
 } as const;
 
 export const EVENTS = {
   toast: 'toast', // (message: string, color?: string)
   arrivedSurface: 'arrived-surface', // the CyberRig just came back up (or was recalled)
   upgraded: 'upgraded', // an Upgrade was bought, so the CyberRig's look changes
+  fireBore: 'fire-bore', // the Astronaut fired the Escape Bore
 } as const;
 
 export interface Stick {
