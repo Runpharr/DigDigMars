@@ -87,3 +87,20 @@ describe('run rules', () => {
     });
   });
 });
+
+describe('lifetime value mined', () => {
+  it('adds each Gem dug into the hold, and not Gems lost to a full hold', async () => {
+    const { freshProfile } = await import('../src/systems/profile');
+    const { rigStats, gemDef } = await import('../src/systems/economy');
+    const { tryAddGem } = await import('../src/systems/run');
+    const p = freshProfile(1);
+    const stats = rigStats(p.upgrades);
+    tryAddGem(p, 'rustQuartz', stats);
+    tryAddGem(p, 'iceSapphire', stats);
+    expect(p.lifetimeMined).toBe(gemDef('rustQuartz').value + gemDef('iceSapphire').value);
+    const before = p.lifetimeMined;
+    p.cargo = { magmaRuby: 100 };
+    expect(tryAddGem(p, 'coreDiamond', stats)).toBe(false);
+    expect(p.lifetimeMined).toBe(before);
+  });
+});

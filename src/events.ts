@@ -11,7 +11,7 @@ export const REG = {
 
 export const EVENTS = {
   toast: 'toast', // (message: string, color?: string)
-  arrivedSurface: 'arrived-surface', // the CyberRig just came back up (or was recalled)
+  arrivedSurface: 'arrived-surface', // (moment: BossMoment) the CyberRig just came back up, and the Boss has landed
   upgraded: 'upgraded', // an Upgrade was bought, so the CyberRig's look changes
   fireBore: 'fire-bore', // the Astronaut fired the Escape Bore
 } as const;

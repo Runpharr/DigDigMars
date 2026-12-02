@@ -4,11 +4,13 @@ import {
   MAX_DEPTH, MAX_FALL_SPEED, MAX_RISE_SPEED, MOVE_SPEED, PAD_COLS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
   SPAWN_COL, TILE_SIZE, WORLD_COLS,
 } from '../config';
+import { BOSS_FIGURE_H, ROCKET_H } from '../art/bossArt';
 import { RIG_TEX } from '../art/rigArt';
 import { BOULDER_VARIANTS, MASK, ROCK_VARIANTS, TILE } from '../art/tileArt';
 import { applyRigLook } from '../entities/rigTexture';
 import { EVENTS, REG, type Stick } from '../events';
-import { rigStats } from '../systems/economy';
+import type { BossMoment } from '../systems/boss';
+import { cargoValue, rigStats } from '../systems/economy';
 import { planEscapeBore } from '../systems/escapeBore';
 import type { Profile } from '../systems/profile';
 import { hash3 } from '../systems/rng';
@@ -20,6 +22,10 @@ import { saveProfile } from '../systems/save';
 import { cellAt, gemIndex, generateChunk, layerAt, layerIndexAt } from '../systems/terrain';
 
 const T = TILE_SIZE;
+const ROCKET_X = 12 * T + T / 2; // the Boss parks on the Surface, across from the Depot
+const ROCKET_LANDED_Y = SKY_ROWS * T - ROCKET_H / 2;
+const ROCKET_SKY_Y = -ROCKET_H;
+const RECORD_MIN_DEPTH = 10; // the Boss only brags about records at least this deep
 const VARIANT_SALT = 0x7a71e5;
 const isBoulderIndex = (i: number) => i >= TILE.boulder(0, 0) && i <= TILE.boulder(LAYERS.length - 1, BOULDER_VARIANTS - 1);
 
@@ -40,6 +46,12 @@ export class GameScene extends Phaser.Scene {
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
   private darkness!: Phaser.GameObjects.Image;
+  private rocket!: Phaser.GameObjects.Image;
+  private rocketFlame!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private boss!: Phaser.GameObjects.Image;
+  private bossHere = true; // the rocket is parked at the Surface
+  private runStartDeepest = 0;
+  private boreHome = false; // this arrival came from an Escape Bore
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
   private dug = new Set<number>();
@@ -84,6 +96,7 @@ export class GameScene extends Phaser.Scene {
     // Sky, distant hills and the Surface depot
     this.drawSky(worldW);
     this.drawDepot();
+    this.makeBoss();
 
     // Terrain: a background wall, the drillable ground, and Gems on top
     const map = this.make.tilemap({ tileWidth: T, tileHeight: T, width: WORLD_COLS, height: SKY_ROWS + MAX_DEPTH });
@@ -170,6 +183,7 @@ export class GameScene extends Phaser.Scene {
     this.registry.set(REG.atSurface, true);
     this.registry.set(REG.depth, 0);
     this.registry.set(REG.boring, false);
+    this.runStartDeepest = this.profile.deepest;
   }
 
   update(_time: number, delta: number) {
@@ -245,6 +259,11 @@ export class GameScene extends Phaser.Scene {
     const row = Math.floor(this.rig.y / T);
     const underground = row >= SKY_ROWS;
     const depth = Math.max(0, row - SKY_ROWS + 1);
+    if (underground && !this.cameFromBelow) {
+      // Leaving the Surface: remember the record to beat, and the Boss heads off.
+      this.runStartDeepest = this.profile.deepest;
+      this.bossTakeOff();
+    }
     this.registry.set(REG.depth, depth);
     if (depth > this.profile.deepest) this.profile.deepest = depth;
     this.darkness.setAlpha(darknessAt(depth));
@@ -269,7 +288,11 @@ export class GameScene extends Phaser.Scene {
       this.cameFromBelow = false;
       this.lowFuelWarned = false;
       this.persist();
-      this.game.events.emit(EVENTS.arrivedSurface);
+      const haul = cargoValue(this.profile.cargo);
+      const record = this.profile.deepest > this.runStartDeepest && this.profile.deepest >= RECORD_MIN_DEPTH ? this.profile.deepest : null;
+      const moment: BossMoment = this.boreHome ? { kind: 'bored', haul } : { kind: 'returned', haul, record };
+      this.boreHome = false;
+      this.bossLands(moment);
     }
   }
 
@@ -417,7 +440,8 @@ export class GameScene extends Phaser.Scene {
       this.registry.set(REG.atSurface, true);
       this.registry.set(REG.depth, 0);
       this.persist();
-      this.game.events.emit(EVENTS.arrivedSurface);
+      this.bossParked(); // the fade hid the landing: he's already there
+      this.game.events.emit(EVENTS.arrivedSurface, { kind: 'recalled', charged: result.charged } satisfies BossMoment);
     });
   }
 
@@ -465,6 +489,7 @@ export class GameScene extends Phaser.Scene {
       }
 
       const { land } = plan;
+      this.boreHome = plan.reachesSurface;
       const to = plan.reachesSurface ? this.spawnPoint() : { x: land.col * T + T / 2, y: (SKY_ROWS + land.depth) * T + T / 2 };
       this.ensureChunks(land.depth);
       this.tweens.killTweensOf(this.rig); // the lift-off nudge must not drag it back after the jump
@@ -486,6 +511,75 @@ export class GameScene extends Phaser.Scene {
       }
       this.persist();
       // Arriving at the Surface is picked up by afterMove (it opens the Depot) on the next frame.
+    });
+  }
+
+  // ---------- The Boss and his rocket ----------
+
+  private makeBoss() {
+    this.rocket = this.add.image(ROCKET_X, ROCKET_LANDED_Y, 'rocket').setDepth(3);
+    this.boss = this.add.image(ROCKET_X - 86, SKY_ROWS * T - BOSS_FIGURE_H / 2, 'boss-figure').setDepth(3);
+    this.rocketFlame = this.add.particles(0, 0, 'pixel', {
+      speed: { min: 80, max: 220 },
+      angle: { min: 70, max: 110 },
+      lifespan: 420,
+      scale: { start: 2.2, end: 0 },
+      tint: [0xffe066, 0xff7a1a, 0xff3b1a],
+      frequency: 12,
+      emitting: false,
+    });
+    this.rocketFlame.startFollow(this.rocket, 0, ROCKET_H / 2 - 6);
+    this.rocketFlame.setDepth(2);
+    this.bossParked();
+  }
+
+  /** Put the rocket on the pad with the Boss beside it, no animation. */
+  private bossParked() {
+    this.tweens.killTweensOf(this.rocket);
+    this.rocket.setY(ROCKET_LANDED_Y).setVisible(true);
+    this.rocketFlame.emitting = false;
+    this.boss.setVisible(true);
+    this.bossHere = true;
+  }
+
+  /** The CyberRig went underground: the Boss hops in and blasts off. */
+  private bossTakeOff() {
+    this.bossHere = false;
+    this.boss.setVisible(false);
+    this.tweens.killTweensOf(this.rocket); // also cancels a landing still under way
+    if (!this.rocket.visible) return;
+    this.rocketFlame.emitting = true;
+    this.tweens.add({
+      targets: this.rocket,
+      y: ROCKET_SKY_Y,
+      duration: 1400,
+      ease: 'Quad.easeIn',
+      onComplete: () => {
+        this.rocketFlame.emitting = false;
+        this.rocket.setVisible(false);
+      },
+    });
+  }
+
+  /** Back at the Surface: the Boss lands, then has something to say (the Depot opens). */
+  private bossLands(moment: BossMoment) {
+    if (this.bossHere) {
+      this.game.events.emit(EVENTS.arrivedSurface, moment);
+      return;
+    }
+    this.tweens.killTweensOf(this.rocket);
+    this.rocket.setY(ROCKET_SKY_Y).setVisible(true);
+    this.rocketFlame.emitting = true;
+    this.tweens.add({
+      targets: this.rocket,
+      y: ROCKET_LANDED_Y,
+      duration: 900,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        this.bossParked();
+        this.cameras.main.shake(120, 0.003);
+        this.game.events.emit(EVENTS.arrivedSurface, moment);
+      },
     });
   }
 

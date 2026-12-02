@@ -54,6 +54,13 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
   - Deeper, it stops 500 m up and also drills one tile left and right there, landing the CyberRig in a side pocket with rock under it, so it doesn't fall back down the new Shaft. From there the Astronaut drills back across to their old tunnel to get out. If neither pocket has rock under it (a cave), it stops a little lower where one does (playtest change, 2026-12-02; this replaced a rock plug).
 - **The new Shaft** it leaves stays dug, all the way down, so it's a quick way back down next Run.
 
+## The Boss and lifetime value mined (2026-12-02)
+
+- **Look:** a generic smug billionaire in a fishbowl space helmet, shades, swoopy hair and a black jacket with a gold badge, plus a silver rocket with red fins and a "B" badge (art in `src/art/bossArt.ts`). No real person's or company's name or likeness.
+- **At the Surface:** his rocket is parked on the right of the Surface (column 12) with the Boss waving beside it. When the CyberRig goes underground he hops in and blasts off. When it gets back, his rocket lands (about 1 second), then the Depot opens. After an Emergency Recall he's already there (the fade hides the landing).
+- **He talks** from a speech bubble at the top of the Depot panel (lines in `src/systems/boss.ts`, picked at random from a few per moment): a welcome on your first visit, bragging about a new depth record (10 m or deeper), reacting to your haul or an empty hold, charging you for a rescue, the Escape Bore, selling, Upgrades, and buying a Bore.
+- **Lifetime value mined:** the HypeCoin value of every Gem ever dug into the cargo hold (including Gems later lost to an Emergency Recall; not Gems lost to a full hold). Shown on the Depot panel ("Mined … HC") and the title screen. Saves from before this start at 0.
+
 ## World
 
 - Tile-based terrain, generated from a seed, in horizontal layers that get harder with depth.

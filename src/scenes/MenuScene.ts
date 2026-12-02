@@ -60,10 +60,12 @@ export class MenuScene extends Phaser.Scene {
 
     if (profile.deepest > 0) {
       this.add
-        .text(cx, 1120, `Deepest: ${profile.deepest} m   ·   ${Math.floor(profile.hypeCoin)} HypeCoin`, {
+        .text(cx, 1120, `Deepest: ${profile.deepest} m   ·   ${Math.floor(profile.hypeCoin)} HypeCoin
+Lifetime mined: ${Math.floor(profile.lifetimeMined)} HC`, {
           fontFamily: 'Arial, sans-serif',
           fontSize: '26px',
           color: '#ffe2c4',
+          align: 'center',
         })
         .setOrigin(0.5);
     }

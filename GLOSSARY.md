@@ -100,6 +100,10 @@ _Avoid_: Ore, mineral, loot
 The in-game money, earned by selling Gems and spent on Upgrades.
 _Avoid_: Credits, money, coins, cash
 
+**Lifetime Mined**:
+The total HypeCoin value of every Gem the Astronaut has ever dug into the cargo hold.
+_Avoid_: Total earnings, score, net worth
+
 **Cargo Weight**:
 The total weight of the Gems being carried. More weight makes flying harder and burns Fuel faster.
 _Avoid_: Load, mass, inventory

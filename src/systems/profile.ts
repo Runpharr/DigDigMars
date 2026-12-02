@@ -14,6 +14,7 @@ export interface Profile {
   cargo: Cargo;
   dug: number[]; // tiles carved out of the Shaft, as depth * WORLD_COLS + col
   escapeBore: boolean; // carrying an Escape Bore (only one at a time)
+  lifetimeMined: number; // HypeCoin value of every Gem ever dug into the cargo hold
 }
 
 export function freshProfile(seed: number): Profile {
@@ -28,5 +29,6 @@ export function freshProfile(seed: number): Profile {
     cargo: {},
     dug: [],
     escapeBore: false,
+    lifetimeMined: 0,
   };
 }

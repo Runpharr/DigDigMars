@@ -48,6 +48,7 @@ export function damageHull(profile: Profile, amount: number): void {
 export function tryAddGem(profile: Profile, gem: GemId, stats: RigStats): boolean {
   if (cargoWeight(profile.cargo) + gemDef(gem).weight > stats.cargoCapacity) return false;
   profile.cargo[gem] = (profile.cargo[gem] ?? 0) + 1;
+  profile.lifetimeMined += gemDef(gem).value;
   return true;
 }
 

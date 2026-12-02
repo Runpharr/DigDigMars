@@ -7,6 +7,7 @@ import {
   buyUpgrade, cargoCount, cargoValue, gemDef, refuel, refuelQuote, repair, repairQuote, rigStats,
   sellAll, upgradePrice,
 } from '../systems/economy';
+import { bossLine, type BossMoment } from '../systems/boss';
 import { buyEscapeBore, escapeBoreUnlocked } from '../systems/escapeBore';
 import type { Profile } from '../systems/profile';
 import { cargoWeight } from '../systems/run';
@@ -34,6 +35,7 @@ export class UIScene extends Phaser.Scene {
   private depthText!: Phaser.GameObjects.Text;
   private coinText!: Phaser.GameObjects.Text;
   private shopButton!: Button;
+  private bossText!: Phaser.GameObjects.Text;
   private boreButton!: Button;
   private boreArmedUntil = 0;
   private shop!: Phaser.GameObjects.Container;
@@ -70,7 +72,11 @@ export class UIScene extends Phaser.Scene {
     this.makeShop();
 
     const onToast = (msg: string, color?: string) => this.toast(msg, color);
-    const onArrived = () => this.openShop(true);
+    const onArrived = (moment?: BossMoment) => {
+      this.openShop(true);
+      const brandNew = this.profile.lifetimeMined === 0 && (!moment || moment.kind === 'returned');
+      this.say(brandNew ? { kind: 'firstHello' } : (moment ?? { kind: 'hello' }));
+    };
     this.game.events.on(EVENTS.toast, onToast);
     this.game.events.on(EVENTS.arrivedSurface, onArrived);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -189,29 +195,45 @@ export class UIScene extends Phaser.Scene {
       return t;
     };
 
-    text(W / 2 - 50, 105, 44).setText('SURFACE DEPOT');
+    // The Boss runs the Depot, and has opinions.
+    items.push(this.add.image(92, 128, 'boss-portrait'));
+    const bubble = this.add.graphics();
+    bubble.fillStyle(0xffe9cf, 1);
+    bubble.fillRoundedRect(162, 60, W - 162 - 150, 128, 18);
+    bubble.fillTriangle(164, 112, 164, 144, 146, 136);
+    items.push(bubble);
+    this.bossText = this.add.text(180, 124, '', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '23px',
+      fontStyle: 'bold',
+      color: '#2a130b',
+      wordWrap: { width: W - 162 - 150 - 34 },
+      lineSpacing: 2,
+    }).setOrigin(0, 0.5);
+    items.push(this.bossText);
     // Your CyberRig as it looks now; it changes as you buy Upgrades.
     const preview = this.add.image(W - 95, 112, ensureRigTexture(this, this.profile.upgrades)).setScale(1.5);
     items.push(preview);
-    const coins = text(W / 2, 160, 30, '#ffe066');
-    const cargoLine = text(W / 2, 205, 22, '#ffd0a8');
+    const coins = text(W / 2, 216, 24, '#ffe066');
+    const cargoLine = text(W / 2, 248, 20, '#ffd0a8');
     cargoLine.setWordWrapWidth(W - 100);
 
     const wide = (y: number, onClick: () => void) => {
-      const b = new Button(this, W / 2, y, W - 120, 92, '', onClick, { fontSize: 28 });
+      const b = new Button(this, W / 2, y, W - 120, 82, '', onClick, { fontSize: 28 });
       items.push(b);
       return b;
     };
 
-    const sell = wide(280, () => {
+    const sell = wide(306, () => {
       const earned = sellAll(this.profile);
       after(`Sold for ${earned} HypeCoin!`);
+      this.say({ kind: 'sold', earned });
     });
-    const fuel = wide(375, () => {
+    const fuel = wide(394, () => {
       const q = refuel(this.profile, rigStats(this.profile.upgrades));
       after(q.cost === 0 && q.amount > 0 ? 'The Boss spotted you some Fuel.' : undefined);
     });
-    const fix = wide(470, () => {
+    const fix = wide(482, () => {
       repair(this.profile, rigStats(this.profile.upgrades));
       after();
     });
@@ -225,6 +247,7 @@ export class UIScene extends Phaser.Scene {
         if (buyUpgrade(this.profile, def.id)) {
           this.game.events.emit(EVENTS.upgraded);
           after(`${def.name} upgraded!`);
+          this.say({ kind: 'upgraded', name: def.name });
         }
       }, { fill: 0x2e8b57, fontSize: 28 });
       items.push(buy);
@@ -236,7 +259,10 @@ export class UIScene extends Phaser.Scene {
     const boreName = text(70, boreY - 16, 28, '#e0b3ff', 0);
     const boreDetail = text(70, boreY + 20, 22, '#ffd0a8', 0);
     const boreBuy = new Button(this, W - 190, boreY, 240, 92, '', () => {
-      if (buyEscapeBore(this.profile)) after('Escape Bore loaded! Tap BORE underground.');
+      if (buyEscapeBore(this.profile)) {
+        after('Escape Bore loaded!');
+        this.say({ kind: 'boreBought' });
+      }
     }, { fill: 0x8e44ad, fontSize: 28 });
     items.push(boreBuy);
 
@@ -253,7 +279,7 @@ export class UIScene extends Phaser.Scene {
         const p = this.profile;
         const stats = rigStats(p.upgrades);
         preview.setTexture(ensureRigTexture(this, p.upgrades));
-        coins.setText(`${Math.floor(p.hypeCoin)} HypeCoin   ·   Deepest ${p.deepest} m`);
+        coins.setText(`${Math.floor(p.hypeCoin)} HC  ·  Deepest ${p.deepest} m  ·  Mined ${Math.floor(p.lifetimeMined)} HC`);
         cargoLine.setText(this.describeCargo());
 
         const value = cargoValue(p.cargo);
@@ -282,7 +308,7 @@ export class UIScene extends Phaser.Scene {
 
         const open = escapeBoreUnlocked(p);
         boreName.setText(p.escapeBore ? 'Escape Bore  (carrying 1)' : 'Escape Bore');
-        boreDetail.setText(open ? `${ESCAPE_BORE_RISE} m straight up, Gems and all` : `Reach ${ESCAPE_BORE_UNLOCK_DEPTH} m to unlock`);
+        boreDetail.setText(open ? `Up ${ESCAPE_BORE_RISE} m with your Gems` : `Reach ${ESCAPE_BORE_UNLOCK_DEPTH} m to unlock`);
         boreBuy
           .setText(p.escapeBore ? 'LOADED' : open ? `${ESCAPE_BORE_PRICE} HC` : 'LOCKED')
           .setEnabled(open && !p.escapeBore && p.hypeCoin >= ESCAPE_BORE_PRICE);
@@ -305,9 +331,14 @@ export class UIScene extends Phaser.Scene {
   }
 
   /** `landed`: opened by itself on arrival, so closing waits DEPOT_CLOSE_LOCK_MS in case a thumb is still on the D-pad. */
+  private say(moment: BossMoment) {
+    this.bossText.setText(bossLine(moment, Math.random()));
+  }
+
   private openShop(landed = false) {
     if (this.shop.visible) return;
     this.refreshShop();
+    if (!landed) this.say(this.profile.lifetimeMined === 0 ? { kind: 'firstHello' } : { kind: 'hello' });
     if (landed) {
       this.closeLockedUntil = this.time.now + DEPOT_CLOSE_LOCK_MS;
       this.digButton.setEnabled(false);

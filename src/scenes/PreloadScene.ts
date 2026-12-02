@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config';
+import {
+  BOSS_FIGURE_H, BOSS_FIGURE_W, BOSS_PORTRAIT, drawBossFigure, drawBossPortrait, drawRocket, ROCKET_H, ROCKET_W,
+} from '../art/bossArt';
 import { drawTileset, TILESET_COLS, TILESET_ROWS } from '../art/tileArt';
 import { ensureRigTexture } from '../entities/rigTexture';
 import { REG } from '../events';
@@ -28,7 +31,16 @@ export class PreloadScene extends Phaser.Scene {
     ensureRigTexture(this, (profile as Profile).upgrades);
     this.makePixel();
     this.makeDarkness();
+    this.makeCanvas('boss-portrait', BOSS_PORTRAIT, BOSS_PORTRAIT, drawBossPortrait);
+    this.makeCanvas('boss-figure', BOSS_FIGURE_W, BOSS_FIGURE_H, drawBossFigure);
+    this.makeCanvas('rocket', ROCKET_W, ROCKET_H, drawRocket);
     this.scene.start('Menu');
+  }
+
+  private makeCanvas(key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+    const tex = this.textures.createCanvas(key, w, h)!;
+    draw(tex.getContext());
+    tex.refresh();
   }
 
   private makePixel() {
