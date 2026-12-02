@@ -1,0 +1,123 @@
+// Every tunable number in the game lives here. Mirror changes in .claude/skills/digdigmars/design.md.
+
+// ---- Screen (portrait base resolution) ----
+export const GAME_WIDTH = 720;
+export const GAME_HEIGHT = 1280;
+export const SAFE_MARGIN = 48; // keep UI this far from the top and bottom edges
+export const MIN_TAP = 88; // smallest tap target
+
+// ---- World ----
+export const TILE_SIZE = 64;
+export const WORLD_COLS = 15; // 960 px wide; the camera scrolls sideways
+export const SKY_ROWS = 8; // open sky above the Surface
+export const MAX_DEPTH = 3000; // rows of ground in the tilemap ("mostly endless")
+export const CHUNK_ROWS = 32; // terrain is generated this many rows at a time
+export const PAD_COLS = 3; // the Surface depot's landing pad (columns 0..PAD_COLS-1) can't be drilled
+export const SPAWN_COL = 1; // the CyberRig starts, and is recalled to, the landing pad
+export const NO_GEM_DEPTH = 2; // the first rows below the Surface hold no Gems
+export const CAVE_START_DEPTH = 10;
+export const CAVE_CHANCE = 0.05;
+
+// ---- CyberRig movement ----
+export const RIG_SIZE = 52; // fits through a one-tile Shaft
+export const GRAVITY = 900;
+export const MOVE_SPEED = 230;
+export const AIR_CONTROL = 0.85;
+export const THRUST_ACCEL = 1750; // must beat GRAVITY with an empty cargo hold
+export const CARGO_THRUST_PENALTY = 0.012; // thrust is divided by (1 + weight * this)
+export const MAX_RISE_SPEED = 380;
+export const MAX_FALL_SPEED = 900;
+export const SIDE_DRILL_DELAY_MS = 140; // push against a wall this long to start drilling it
+
+// ---- Fuel, drilling and Hull ----
+export const BASE_DRILL_MS = 330; // per point of hardness at drill speed 1
+export const FUEL_PER_HARDNESS = 0.5; // Fuel burned per drilled tile, times its hardness
+export const THRUST_FUEL_PER_SEC = 3;
+export const CARGO_FUEL_FACTOR = 0.04; // thrust Fuel grows 4% per unit of Cargo Weight
+export const IMPACT_SAFE_SPEED = 520; // landings slower than this do no Hull damage
+export const IMPACT_DAMAGE_PER_SPEED = 0.12;
+
+// ---- Economy ----
+export const START_HYPECOIN = 0;
+export const FUEL_PRICE = 0.6; // HypeCoin per unit of Fuel
+export const REPAIR_PRICE = 1; // HypeCoin per point of Hull
+export const RESCUE_FEE = 60; // charged on every Emergency Recall
+export const BROKEN_HULL_REPAIR_BILL = 120; // added when the Hull broke
+export const FREE_FUEL_FLOOR = 30; // the Boss tops Fuel up to this, free, when the Astronaut is broke
+export const AUTOSAVE_MS = 10_000;
+
+// ---- Layers ----
+export type GemId = 'rustQuartz' | 'dustOpal' | 'iceSapphire' | 'ironGarnet' | 'magmaRuby' | 'coreDiamond';
+
+export interface GemChance {
+  gem: GemId;
+  chance: number; // per solid tile
+}
+
+export interface LayerDef {
+  id: string;
+  name: string;
+  startDepth: number; // first row (0 = the Surface row) of this layer
+  hardness: number; // drill time and Fuel scale with this
+  color: number;
+  gems: GemChance[];
+}
+
+export const LAYERS: LayerDef[] = [
+  {
+    id: 'regolith', name: 'Regolith', startDepth: 0, hardness: 1, color: 0xc1562b,
+    gems: [{ gem: 'rustQuartz', chance: 0.09 }, { gem: 'dustOpal', chance: 0.012 }],
+  },
+  {
+    id: 'basalt', name: 'Basalt', startDepth: 25, hardness: 2, color: 0x5a4a44,
+    gems: [{ gem: 'dustOpal', chance: 0.08 }, { gem: 'rustQuartz', chance: 0.02 }, { gem: 'iceSapphire', chance: 0.01 }],
+  },
+  {
+    id: 'ice', name: 'Ice', startDepth: 60, hardness: 3, color: 0x8fb8c9,
+    gems: [{ gem: 'iceSapphire', chance: 0.075 }, { gem: 'dustOpal', chance: 0.02 }, { gem: 'ironGarnet', chance: 0.01 }],
+  },
+  {
+    id: 'iron', name: 'Iron-rich Rock', startDepth: 110, hardness: 4.5, color: 0x7b3524,
+    gems: [{ gem: 'ironGarnet', chance: 0.07 }, { gem: 'iceSapphire', chance: 0.02 }, { gem: 'magmaRuby', chance: 0.008 }],
+  },
+  {
+    id: 'core', name: 'Ancient Core', startDepth: 180, hardness: 6, color: 0x3b1a22,
+    gems: [{ gem: 'magmaRuby', chance: 0.065 }, { gem: 'ironGarnet', chance: 0.02 }, { gem: 'coreDiamond', chance: 0.015 }],
+  },
+];
+
+// ---- Gems (in rising value) ----
+export interface GemDef {
+  id: GemId;
+  name: string;
+  value: number; // HypeCoin
+  weight: number; // Cargo Weight
+  color: number;
+}
+
+export const GEMS: GemDef[] = [
+  { id: 'rustQuartz', name: 'Rust Quartz', value: 15, weight: 1, color: 0xff8a5c },
+  { id: 'dustOpal', name: 'Dust Opal', value: 35, weight: 1, color: 0xf3e1b5 },
+  { id: 'iceSapphire', name: 'Ice Sapphire', value: 80, weight: 2, color: 0x4fc3ff },
+  { id: 'ironGarnet', name: 'Iron Garnet', value: 180, weight: 2, color: 0xc2185b },
+  { id: 'magmaRuby', name: 'Magma Ruby', value: 400, weight: 3, color: 0xff2d2d },
+  { id: 'coreDiamond', name: 'Core Diamond', value: 1000, weight: 3, color: 0xeafcff },
+];
+
+// ---- Upgrades ----
+export type UpgradeId = 'drill' | 'fuel' | 'cargo' | 'hull';
+
+export interface UpgradeDef {
+  id: UpgradeId;
+  name: string;
+  levels: number[]; // stat value at each level; level 0 is the starting CyberRig
+  prices: number[]; // prices[i] buys level i + 1
+  unit: string;
+}
+
+export const UPGRADES: UpgradeDef[] = [
+  { id: 'drill', name: 'Drill Speed', levels: [1, 1.35, 1.8, 2.4, 3.2], prices: [150, 450, 1200, 3000], unit: 'x' },
+  { id: 'fuel', name: 'Fuel Tank', levels: [100, 150, 220, 320, 460], prices: [120, 400, 1100, 2800], unit: '' },
+  { id: 'cargo', name: 'Cargo Hold', levels: [10, 16, 25, 38, 55], prices: [150, 450, 1200, 3000], unit: '' },
+  { id: 'hull', name: 'Hull', levels: [100, 150, 220, 320, 450], prices: [120, 400, 1100, 2800], unit: '' },
+];

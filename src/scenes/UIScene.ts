@@ -1,0 +1,270 @@
+import Phaser from 'phaser';
+import { GAME_HEIGHT, GAME_WIDTH, SAFE_MARGIN, UPGRADES, type GemId, type UpgradeId } from '../config';
+import { EVENTS, REG } from '../events';
+import {
+  buyUpgrade, cargoCount, cargoValue, gemDef, refuel, refuelQuote, repair, repairQuote, rigStats,
+  sellAll, upgradePrice,
+} from '../systems/economy';
+import type { Profile } from '../systems/profile';
+import { cargoWeight } from '../systems/run';
+import { saveProfile } from '../systems/save';
+import { Button } from '../ui/Button';
+import { Joystick } from '../ui/Joystick';
+
+const FONT = 'Arial Black, Arial, sans-serif';
+const W = GAME_WIDTH;
+const H = GAME_HEIGHT;
+
+interface Bar {
+  fill: Phaser.GameObjects.Rectangle;
+  width: number;
+}
+
+/** The HUD, joystick, toasts and the Surface panel. Runs in parallel with Game so the camera never moves it. */
+export class UIScene extends Phaser.Scene {
+  private profile!: Profile;
+  private joystick!: Joystick;
+  private fuelBar!: Bar;
+  private hullBar!: Bar;
+  private cargoText!: Phaser.GameObjects.Text;
+  private depthText!: Phaser.GameObjects.Text;
+  private coinText!: Phaser.GameObjects.Text;
+  private shopButton!: Button;
+  private shop!: Phaser.GameObjects.Container;
+  private shopRefresh: Array<() => void> = [];
+  private toastY = 0;
+
+  constructor() {
+    super('UI');
+  }
+
+  create() {
+    this.profile = this.registry.get(REG.profile) as Profile;
+    this.registry.set(REG.shopOpen, false);
+    this.shopRefresh = [];
+
+    this.makeHud();
+
+    const r = 120;
+    const jx = SAFE_MARGIN + r + 10;
+    const jy = H - SAFE_MARGIN - r - 10;
+    this.joystick = new Joystick(this, jx, jy, r, new Phaser.Geom.Rectangle(0, H * 0.45, W * 0.62, H * 0.55));
+    this.registry.set(REG.stick, this.joystick.vector);
+
+    this.shopButton = new Button(this, W - SAFE_MARGIN - 120, H - SAFE_MARGIN - 70, 230, 110, 'DEPOT', () =>
+      this.openShop(),
+    );
+    this.makeShop();
+
+    const onToast = (msg: string, color?: string) => this.toast(msg, color);
+    const onArrived = () => this.openShop();
+    this.game.events.on(EVENTS.toast, onToast);
+    this.game.events.on(EVENTS.arrivedSurface, onArrived);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(EVENTS.toast, onToast);
+      this.game.events.off(EVENTS.arrivedSurface, onArrived);
+    });
+
+    this.input.keyboard?.on('keydown-ENTER', () => {
+      if (this.shop.visible) this.closeShop();
+      else if (this.registry.get(REG.atSurface)) this.openShop();
+    });
+    this.input.keyboard?.on('keydown-ESC', () => this.closeShop());
+  }
+
+  update() {
+    const p = this.profile;
+    const stats = rigStats(p.upgrades);
+    this.setBar(this.fuelBar, p.fuel / stats.maxFuel, p.fuel < stats.maxFuel * 0.2 ? 0xff4d4d : 0xffc400);
+    this.setBar(this.hullBar, p.hull / stats.maxHull, p.hull < stats.maxHull * 0.3 ? 0xff4d4d : 0x52d273);
+    this.cargoText.setText(`Cargo ${cargoWeight(p.cargo)}/${stats.cargoCapacity}`);
+    this.depthText.setText(`${this.registry.get(REG.depth) ?? 0} m`);
+    this.coinText.setText(`${Math.floor(p.hypeCoin)} HC`);
+    this.shopButton.setVisible(!this.shop.visible && !!this.registry.get(REG.atSurface));
+  }
+
+  // ---------- HUD ----------
+
+  private makeHud() {
+    const top = SAFE_MARGIN;
+    this.add.rectangle(W / 2, top + 70, W - 40, 140, 0x000000, 0.5).setStrokeStyle(2, 0xffffff, 0.15);
+    const label = (x: number, y: number, text: string) =>
+      this.add.text(x, y, text, { fontFamily: FONT, fontSize: '24px', color: '#ffe2c4' }).setOrigin(0, 0.5);
+
+    label(40, top + 36, 'FUEL');
+    this.fuelBar = this.makeBar(125, top + 36, 200);
+    label(355, top + 36, 'HULL');
+    this.hullBar = this.makeBar(440, top + 36, 240);
+
+    const stat = (x: number) =>
+      this.add.text(x, top + 100, '', { fontFamily: FONT, fontSize: '30px', color: '#ffffff' }).setOrigin(0, 0.5);
+    this.cargoText = stat(40);
+    this.depthText = stat(320);
+    this.coinText = stat(480);
+  }
+
+  private makeBar(x: number, y: number, width: number): Bar {
+    this.add.rectangle(x, y, width, 28, 0x000000, 0.6).setOrigin(0, 0.5).setStrokeStyle(2, 0xffffff, 0.4);
+    const fill = this.add.rectangle(x + 2, y, width - 4, 22, 0xffc400).setOrigin(0, 0.5);
+    return { fill, width: width - 4 };
+  }
+
+  private setBar(bar: Bar, ratio: number, color: number) {
+    bar.fill.setSize(Math.max(0, Math.min(1, ratio)) * bar.width, 22);
+    bar.fill.setFillStyle(color);
+  }
+
+  // ---------- Toasts ----------
+
+  private toast(message: string, color = '#ffffff') {
+    const y = 330 + this.toastY * 52;
+    this.toastY = (this.toastY + 1) % 4;
+    const t = this.add
+      .text(W / 2, y, message, {
+        fontFamily: FONT,
+        fontSize: '32px',
+        color,
+        stroke: '#000000',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setDepth(50);
+    this.tweens.add({
+      targets: t,
+      y: y - 60,
+      alpha: 0,
+      delay: 900,
+      duration: 700,
+      onComplete: () => t.destroy(),
+    });
+  }
+
+  // ---------- Surface panel ----------
+
+  private makeShop() {
+    const items: Phaser.GameObjects.GameObject[] = [];
+    const save = () => saveProfile(window.localStorage, this.profile);
+    const after = (msg?: string) => {
+      save();
+      this.refreshShop();
+      if (msg) this.toast(msg, '#ffe066');
+    };
+
+    items.push(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive()); // blocks taps behind
+    items.push(this.add.rectangle(W / 2, H / 2, W - 40, H - SAFE_MARGIN * 2, 0x2a130b, 0.97).setStrokeStyle(4, 0xff7a1a));
+
+    const text = (x: number, y: number, size: number, color = '#ffe2c4', origin = 0.5) => {
+      const t = this.add.text(x, y, '', { fontFamily: FONT, fontSize: `${size}px`, color, align: 'center' });
+      t.setOrigin(origin, 0.5);
+      items.push(t);
+      return t;
+    };
+
+    text(W / 2, 105, 44).setText('SURFACE DEPOT');
+    const coins = text(W / 2, 160, 30, '#ffe066');
+    const cargoLine = text(W / 2, 205, 22, '#ffd0a8');
+    cargoLine.setWordWrapWidth(W - 100);
+
+    const wide = (y: number, onClick: () => void) => {
+      const b = new Button(this, W / 2, y, W - 120, 92, '', onClick, { fontSize: 28 });
+      items.push(b);
+      return b;
+    };
+
+    const sell = wide(290, () => {
+      const earned = sellAll(this.profile);
+      after(`Sold for ${earned} HypeCoin!`);
+    });
+    const fuel = wide(395, () => {
+      const q = refuel(this.profile, rigStats(this.profile.upgrades));
+      after(q.cost === 0 && q.amount > 0 ? 'The Boss spotted you some Fuel.' : undefined);
+    });
+    const fix = wide(500, () => {
+      repair(this.profile, rigStats(this.profile.upgrades));
+      after();
+    });
+
+    text(W / 2, 585, 28).setText('UPGRADES');
+    const upgradeRows = UPGRADES.map((def, i) => {
+      const y = 670 + i * 105;
+      const name = text(70, y - 16, 28, '#ffffff', 0);
+      const detail = text(70, y + 20, 22, '#ffd0a8', 0);
+      const buy = new Button(this, W - 190, y, 240, 92, '', () => {
+        if (buyUpgrade(this.profile, def.id)) after(`${def.name} upgraded!`);
+      }, { fill: 0x2e8b57, fontSize: 28 });
+      items.push(buy);
+      return { def, name, detail, buy };
+    });
+
+    const dig = new Button(this, W / 2, H - SAFE_MARGIN - 80, W - 120, 110, 'DIG!', () => this.closeShop(), {
+      fontSize: 44,
+    });
+    items.push(dig);
+
+    this.shop = this.add.container(0, 0, items).setDepth(100).setVisible(false);
+
+    this.shopRefresh = [
+      () => {
+        const p = this.profile;
+        const stats = rigStats(p.upgrades);
+        coins.setText(`${Math.floor(p.hypeCoin)} HypeCoin   ·   Deepest ${p.deepest} m`);
+        cargoLine.setText(this.describeCargo());
+
+        const value = cargoValue(p.cargo);
+        sell.setText(value > 0 ? `SELL ${cargoCount(p.cargo)} GEMS  +${value} HC` : 'NO GEMS TO SELL').setEnabled(value > 0);
+
+        const fq = refuelQuote(p, stats);
+        const fuelFull = p.fuel >= stats.maxFuel - 0.5;
+        fuel
+          .setText(fuelFull ? 'FUEL FULL' : fq.amount === 0 ? 'REFUEL (need HypeCoin)' : fq.cost === 0 ? `FREE FUEL +${fq.amount}` : `REFUEL +${fq.amount}  ${fq.cost} HC`)
+          .setEnabled(!fuelFull && fq.amount > 0);
+
+        const rq = repairQuote(p, stats);
+        const hullFull = p.hull >= stats.maxHull - 0.5;
+        fix
+          .setText(hullFull ? 'HULL OK' : rq.amount === 0 ? 'REPAIR (need HypeCoin)' : `REPAIR +${rq.amount}  ${rq.cost} HC`)
+          .setEnabled(!hullFull && rq.amount > 0);
+
+        for (const row of upgradeRows) {
+          const level = p.upgrades[row.def.id];
+          const price = upgradePrice(row.def.id, level);
+          const now = this.formatStat(row.def.id, row.def.levels[level]);
+          row.name.setText(`${row.def.name}  Lv ${level + 1}`);
+          row.detail.setText(price === null ? `${now} (max)` : `${now} → ${this.formatStat(row.def.id, row.def.levels[level + 1])}`);
+          row.buy.setText(price === null ? 'MAX' : `${price} HC`).setEnabled(price !== null && p.hypeCoin >= price);
+        }
+      },
+    ];
+  }
+
+  private formatStat(id: UpgradeId, value: number) {
+    return id === 'drill' ? `${value}x speed` : id === 'fuel' ? `${value} Fuel` : id === 'cargo' ? `${value} cargo` : `${value} Hull`;
+  }
+
+  private describeCargo() {
+    const entries = Object.entries(this.profile.cargo).filter(([, n]) => (n ?? 0) > 0);
+    if (entries.length === 0) return 'Cargo hold empty';
+    return entries.map(([id, n]) => `${n} ${gemDef(id as GemId).name}`).join(' · ');
+  }
+
+  private refreshShop() {
+    for (const fn of this.shopRefresh) fn();
+  }
+
+  private openShop() {
+    if (this.shop.visible) return;
+    this.refreshShop();
+    this.shop.setVisible(true);
+    this.joystick.setVisible(false);
+    this.joystick.enabled = false;
+    this.registry.set(REG.shopOpen, true);
+  }
+
+  private closeShop() {
+    if (!this.shop.visible) return;
+    this.shop.setVisible(false);
+    this.joystick.setVisible(true);
+    this.joystick.enabled = true;
+    this.registry.set(REG.shopOpen, false);
+  }
+}

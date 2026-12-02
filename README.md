@@ -1,2 +1,19 @@
 # DigDigMars
-A fun mobile or browser game
+A fun mobile or browser game: drill into Mars for Gems, fly them back to the Surface, sell them, upgrade your CyberRig, and go deeper.
+
+**Play:** https://runpharr.github.io/DigDigMars/ (once GitHub Pages is on)
+
+## Controls
+- **Phone:** the joystick in the bottom-left. Push ▼ ◀ ▶ to drill that way, and ▲ to fly.
+- **Keyboard:** arrow keys or WASD. Enter opens or closes the Depot at the Surface.
+
+## Develop
+```
+npm install
+npm run dev      # http://localhost:5173  (add -- --host to open it on your phone over Wi-Fi)
+npm test
+npm run build
+```
+
+Every push to `main` builds, tests and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
+Game vocabulary is in [GLOSSARY.md](GLOSSARY.md); design decisions and tuning are in [.claude/skills/digdigmars/design.md](.claude/skills/digdigmars/design.md).
