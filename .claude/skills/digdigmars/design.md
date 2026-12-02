@@ -61,6 +61,13 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 - **He talks** from a speech bubble at the top of the Depot panel (lines in `src/systems/boss.ts`, picked at random from a few per moment): a welcome on your first visit, bragging about a new depth record (10 m or deeper), reacting to your haul or an empty hold, charging you for a rescue, the Escape Bore, selling, Upgrades, and buying a Bore.
 - **Lifetime value mined:** the HypeCoin value of every Gem ever dug into the cargo hold (including Gems later lost to an Emergency Recall; not Gems lost to a full hold). Shown on the Depot panel ("Mined … HC") and the title screen. Saves from before this start at 0.
 
+## Sound (2026-12-02)
+
+- **No audio files:** every sound and the music are synthesized with Web Audio in `src/audio/sfx.ts`, on Phaser's own audio context (so Phaser unlocks it on the first tap on iPhone and pauses it when the tab is hidden).
+- **Effects:** drill grinding (lower and rougher in harder rock), thruster roar, Gem chimes (rarer Gems ring higher; Magma Ruby and Core Diamond add a third note), cargo-full buzz, Boulder clank, hard-landing thud, low-Fuel beeps, Emergency Recall alarm, Escape Bore arm beep and blast, the Boss's rocket whoosh, button clicks, a coin jingle when selling, a rising arpeggio for Upgrades and the Escape Bore, and the Boss "talking" in blips.
+- **Music:** a slow, spacey loop in A minor pentatonic (the same key as the Gem chimes): a soft pad, a bass note and sparse random plucks. It gets more muffled the deeper you dig.
+- **Sound button** on the HUD (top-right): ♪ ON (music and effects) → SFX (effects only) → MUTE. Remembered in `digdigmars.settings`, separate from the save.
+
 ## World
 
 - Tile-based terrain, generated from a seed, in horizontal layers that get harder with depth.

@@ -13,6 +13,8 @@ import type { Profile } from '../systems/profile';
 import { cargoWeight } from '../systems/run';
 import { saveProfile } from '../systems/save';
 import { Button } from '../ui/Button';
+import { sfx } from '../audio/sfx';
+import { loadSettings, nextSoundMode, saveSettings, type SoundMode } from '../systems/settings';
 import { DPad } from '../ui/DPad';
 import { ensureRigTexture } from '../entities/rigTexture';
 
@@ -100,6 +102,7 @@ export class UIScene extends Phaser.Scene {
       this.game.events.emit(EVENTS.fireBore);
     } else {
       this.boreArmedUntil = this.time.now + ESCAPE_BORE_ARM_MS;
+      sfx.boreArm();
     }
   }
 
@@ -134,8 +137,18 @@ export class UIScene extends Phaser.Scene {
     const stat = (x: number) =>
       this.add.text(x, top + 100, '', { fontFamily: FONT, fontSize: '30px', color: '#ffffff' }).setOrigin(0, 0.5);
     this.cargoText = stat(40);
-    this.depthText = stat(320);
-    this.coinText = stat(480);
+    this.depthText = stat(290);
+    this.coinText = stat(420);
+
+    // Sound: tap to cycle all on → effects only → off. Remembered between visits.
+    const labels: Record<SoundMode, string> = { all: '♪ ON', sfx: 'SFX', off: 'MUTE' };
+    let mode = loadSettings(window.localStorage).sound;
+    const soundButton: Button = new Button(this, W - 78, top + 100, 104, 60, labels[mode], () => {
+      mode = nextSoundMode(mode);
+      sfx.setMode(mode);
+      saveSettings(window.localStorage, { sound: mode });
+      soundButton.setText(labels[mode]);
+    }, { fill: 0x3a2a24, fontSize: 22 });
   }
 
   private makeBar(x: number, y: number, width: number): Bar {
@@ -228,6 +241,7 @@ export class UIScene extends Phaser.Scene {
       const earned = sellAll(this.profile);
       after(`Sold for ${earned} HypeCoin!`);
       this.say({ kind: 'sold', earned });
+      sfx.sell();
     });
     const fuel = wide(394, () => {
       const q = refuel(this.profile, rigStats(this.profile.upgrades));
@@ -248,6 +262,7 @@ export class UIScene extends Phaser.Scene {
           this.game.events.emit(EVENTS.upgraded);
           after(`${def.name} upgraded!`);
           this.say({ kind: 'upgraded', name: def.name });
+          sfx.upgrade();
         }
       }, { fill: 0x2e8b57, fontSize: 28 });
       items.push(buy);
@@ -262,6 +277,7 @@ export class UIScene extends Phaser.Scene {
       if (buyEscapeBore(this.profile)) {
         after('Escape Bore loaded!');
         this.say({ kind: 'boreBought' });
+        sfx.upgrade();
       }
     }, { fill: 0x8e44ad, fontSize: 28 });
     items.push(boreBuy);
@@ -333,6 +349,7 @@ export class UIScene extends Phaser.Scene {
   /** `landed`: opened by itself on arrival, so closing waits DEPOT_CLOSE_LOCK_MS in case a thumb is still on the D-pad. */
   private say(moment: BossMoment) {
     this.bossText.setText(bossLine(moment, Math.random()));
+    sfx.bossTalk();
   }
 
   private openShop(landed = false) {

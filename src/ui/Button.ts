@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { MIN_TAP } from '../config';
+import { sfx } from '../audio/sfx';
 
 export interface ButtonStyle {
   fill?: number;
@@ -46,7 +47,9 @@ export class Button extends Phaser.GameObjects.Container {
     this.bg.on('pointerout', () => this.setScale(1));
     this.bg.on('pointerup', () => {
       this.setScale(1);
-      if (this.enabled) onClick();
+      if (!this.enabled) return;
+      sfx.click();
+      onClick();
     });
     scene.add.existing(this);
   }

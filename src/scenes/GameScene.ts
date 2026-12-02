@@ -6,6 +6,7 @@ import {
 } from '../config';
 import { BOSS_FIGURE_H, ROCKET_H } from '../art/bossArt';
 import { RIG_TEX } from '../art/rigArt';
+import { sfx } from '../audio/sfx';
 import { BOULDER_VARIANTS, MASK, ROCK_VARIANTS, TILE } from '../art/tileArt';
 import { applyRigLook } from '../entities/rigTexture';
 import { EVENTS, REG, type Stick } from '../events';
@@ -198,6 +199,7 @@ export class GameScene extends Phaser.Scene {
       body.setVelocityX(0);
       body.setAccelerationY(0);
       this.flame.emitting = false;
+      sfx.thrustStop();
       return;
     }
 
@@ -213,6 +215,7 @@ export class GameScene extends Phaser.Scene {
       damageHull(this.profile, dmg);
       this.cameras.main.shake(160, 0.006 + Math.min(dmg, 40) / 4000);
       this.toast(`Hard landing! -${Math.ceil(dmg)} Hull`, '#ff8080');
+      sfx.hardLanding(dmg);
     }
     this.wasOnGround = onGround;
 
@@ -226,6 +229,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (body.velocity.y < -MAX_RISE_SPEED) body.setVelocityY(-MAX_RISE_SPEED);
     this.flame.emitting = thrusting;
+    if (thrusting) sfx.thrustStart();
+    else sfx.thrustStop();
 
     // Sideways movement
     const ax = Math.abs(input.x);
@@ -267,6 +272,7 @@ export class GameScene extends Phaser.Scene {
     this.registry.set(REG.depth, depth);
     if (depth > this.profile.deepest) this.profile.deepest = depth;
     this.darkness.setAlpha(darknessAt(depth));
+    sfx.setDepth(depth);
     this.ensureChunks(Math.max(0, row - SKY_ROWS));
 
     if (underground) {
@@ -274,6 +280,7 @@ export class GameScene extends Phaser.Scene {
       if (!this.lowFuelWarned && this.profile.fuel < maxFuel * 0.2) {
         this.lowFuelWarned = true;
         this.toast('Fuel low! Head back up.', '#ffcc66');
+        sfx.lowFuel();
       }
     }
 
@@ -352,6 +359,8 @@ export class GameScene extends Phaser.Scene {
       elapsed: 0,
       duration: drillTimeMs(hardness, stats.drillSpeed),
     };
+    sfx.thrustStop();
+    sfx.drillStart(hardness);
   }
 
   /** Advance the drill in game time (so it pauses with the game). */
@@ -381,8 +390,10 @@ export class GameScene extends Phaser.Scene {
       this.gems.removeTileAt(tc, tr);
       if (tryAddGem(this.profile, gem.id, stats)) {
         this.toast(`+ ${gem.name}`, '#' + gem.color.toString(16).padStart(6, '0'));
+        sfx.gem(gemTile.index - TILE.firstGem);
       } else {
         this.toast('Cargo full! Gem lost.', '#ff8080');
+        sfx.cargoFull();
       }
     }
 
@@ -398,6 +409,7 @@ export class GameScene extends Phaser.Scene {
     this.refreshBack(tc, depth - 1);
     this.refreshBack(tc, depth + 1);
 
+    sfx.drillStop();
     this.dust.emitting = false;
     this.rig.setAngle(0);
     const body = this.rig.body as Phaser.Physics.Arcade.Body;
@@ -418,6 +430,9 @@ export class GameScene extends Phaser.Scene {
     this.flame.emitting = false;
     this.dust.emitting = false;
 
+    sfx.drillStop();
+    sfx.thrustStop();
+    sfx.recall();
     const why = this.profile.hull <= 0 ? 'Hull broke!' : 'Out of Fuel!';
     const result = emergencyRecall(this.profile, rigStats(this.profile.upgrades));
     this.cameras.main.fadeOut(450, 0, 0, 0);
@@ -471,6 +486,8 @@ export class GameScene extends Phaser.Scene {
     this.sparks.explode(30, this.rig.x, this.rig.y + 20);
     const cam = this.cameras.main;
     cam.shake(450, 0.015);
+    sfx.thrustStop();
+    sfx.boreFire();
     this.tweens.add({ targets: this.rig, y: this.rig.y - 40, duration: 300, ease: 'Quad.easeIn' });
 
     this.time.delayedCall(320, () => {
@@ -549,6 +566,7 @@ export class GameScene extends Phaser.Scene {
     this.tweens.killTweensOf(this.rocket); // also cancels a landing still under way
     if (!this.rocket.visible) return;
     this.rocketFlame.emitting = true;
+    sfx.rocket(false);
     this.tweens.add({
       targets: this.rocket,
       y: ROCKET_SKY_Y,
@@ -570,6 +588,7 @@ export class GameScene extends Phaser.Scene {
     this.tweens.killTweensOf(this.rocket);
     this.rocket.setY(ROCKET_SKY_Y).setVisible(true);
     this.rocketFlame.emitting = true;
+    sfx.rocket(true);
     this.tweens.add({
       targets: this.rocket,
       y: ROCKET_LANDED_Y,
@@ -650,6 +669,7 @@ export class GameScene extends Phaser.Scene {
     const x = tc * T + T / 2 - dx * (T / 2);
     const y = tr * T + T / 2 - dy * (T / 2);
     this.sparks.explode(6, x, y);
+    sfx.boulder();
     if (this.time.now - this.boulderWarnedAt > 4000) {
       this.boulderWarnedAt = this.time.now;
       this.cameras.main.shake(90, 0.004);

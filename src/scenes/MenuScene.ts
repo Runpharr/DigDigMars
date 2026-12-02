@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { REG } from '../events';
 import type { Profile } from '../systems/profile';
 import { Button } from '../ui/Button';
+import { sfx } from '../audio/sfx';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -42,6 +43,7 @@ export class MenuScene extends Phaser.Scene {
     const start = () => {
       // Browsers block sound until the first user gesture; this tap is it.
       this.sound.unlock();
+      sfx.startMusic();
       this.scene.start('Game');
       this.scene.launch('UI');
     };

@@ -9,6 +9,8 @@ import { REG } from '../events';
 import type { Profile } from '../systems/profile';
 import { randomSeed } from '../systems/rng';
 import { loadProfile } from '../systems/save';
+import { loadSettings } from '../systems/settings';
+import { sfx } from '../audio/sfx';
 
 /**
  * Loads saved progress and builds the art in code (no image files yet).
@@ -23,6 +25,8 @@ export class PreloadScene extends Phaser.Scene {
     const profile = loadProfile(window.localStorage, randomSeed());
     this.registry.set(REG.profile, profile);
     this.registry.set(REG.stick, { x: 0, y: 0 });
+    sfx.setMode(loadSettings(window.localStorage).sound);
+    sfx.attach(this.sound);
 
     const tiles = this.textures.createCanvas('tiles', TILESET_COLS * TILE_SIZE, TILESET_ROWS * TILE_SIZE)!;
     drawTileset(tiles.getContext());
