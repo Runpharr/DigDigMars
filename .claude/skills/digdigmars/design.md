@@ -64,7 +64,7 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 ## Sound (2026-12-02)
 
 - **No audio files:** every sound and the music are synthesized with Web Audio in `src/audio/sfx.ts`, on Phaser's own audio context (so Phaser unlocks it on the first tap on iPhone and pauses it when the tab is hidden).
-- **Effects:** drill grinding (lower and rougher in harder rock), thruster roar, Gem chimes (rarer Gems ring higher; Magma Ruby and Core Diamond add a third note), cargo-full buzz, Boulder clank, hard-landing thud, low-Fuel beeps, Emergency Recall alarm, Escape Bore arm beep and blast, the Boss's rocket whoosh, button clicks, a coin jingle when selling, a rising arpeggio for Upgrades and the Escape Bore, and the Boss "talking" in blips.
+- **Effects:** drill grinding (lower and rougher in harder rock), thruster roar, Gem chimes (rarer Gems ring higher; Magma Ruby and Core Diamond add a third note), cargo-full buzz, Boulder clank, hard-landing crunch, clang and two-beep damage alarm (kept above 300 Hz so phone speakers play it), low-Fuel beeps, Emergency Recall alarm, Escape Bore arm beep and blast, the Boss's rocket whoosh, button clicks, a coin jingle when selling, a rising arpeggio for Upgrades and the Escape Bore, and the Boss "talking" in blips.
 - **Music:** a slow, spacey loop in A minor pentatonic (the same key as the Gem chimes): a soft pad, a bass note and sparse random plucks. It gets more muffled the deeper you dig.
 - **Sound button** on the HUD (top-right): ♪ ON (music and effects) → SFX (effects only) → MUTE. Remembered in `digdigmars.settings`, separate from the save.
 

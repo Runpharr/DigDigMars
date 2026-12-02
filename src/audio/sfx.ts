@@ -225,11 +225,21 @@ class Sfx {
     this.noise(0.12, { vol: 0.25, freq: 3500, type: 'highpass' });
   }
 
-  hardLanding(strength: number) {
+  /**
+   * Hitting the ground too hard: a metal crunch and clang, then a two-beep damage alarm.
+   * Kept in the 300 Hz+ range so phone speakers can play it (they can't reproduce a deep thud).
+   * `damage` is the Hull lost.
+   */
+  hardLanding(damage: number) {
     if (!this.on) return;
-    const vol = Math.min(0.6, 0.25 + strength / 80);
-    this.tone(130, 0.35, { wave: 'sine', vol, slideTo: 40 });
-    this.noise(0.25, { vol: vol * 0.6, freq: 500 });
+    const k = Math.min(1, 0.45 + damage / 40); // bigger hits are louder
+    this.noise(0.28, { vol: 0.55 * k, freq: 1800, q: 0.8, type: 'bandpass' }); // crunch
+    this.noise(0.12, { vol: 0.35 * k, freq: 4000, type: 'highpass' }); // scrape
+    this.tone(430, 0.4, { wave: 'square', vol: 0.16 * k, slideTo: 260 }); // clang
+    this.tone(610, 0.3, { wave: 'triangle', vol: 0.2 * k, slideTo: 380 });
+    this.tone(240, 0.3, { wave: 'sine', vol: 0.4 * k, slideTo: 90 }); // body of the thud
+    this.tone(880, 0.1, { wave: 'square', vol: 0.11, delay: 0.22 }); // damage alarm
+    this.tone(660, 0.14, { wave: 'square', vol: 0.11, delay: 0.36 });
   }
 
   lowFuel() {
