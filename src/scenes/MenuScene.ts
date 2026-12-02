@@ -49,7 +49,7 @@ export class MenuScene extends Phaser.Scene {
     new Button(this, cx, 820, 420, 130, profile.deepest > 0 ? 'CONTINUE' : 'PLAY', start, { fontSize: 48 });
 
     this.add
-      .text(cx, 1010, 'Joystick ▼ ◀ ▶ drills   ·   ▲ flies\nKeyboard: arrows or WASD', {
+      .text(cx, 1010, 'D-pad ▼ ◀ ▶ drills   ·   ▲ flies\nKeyboard: arrows or WASD', {
         fontFamily: 'Arial, sans-serif',
         fontSize: '26px',
         color: '#ffd0a8',

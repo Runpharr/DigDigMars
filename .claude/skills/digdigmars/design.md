@@ -14,7 +14,7 @@
 
 Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or "drill", read Gem and CyberRig.
 
-- **Controls:** virtual joystick in the bottom-left. Down, left and right drill that way; up flies on thrust (the CyberRig never drills up). Desktop maps arrows/WASD to the same actions.
+- **Controls:** ~~virtual joystick~~ an 8-way D-pad in the bottom-left (changed 2026-12-02: the joystick needed a slide before it moved, which felt laggy). A press counts instantly at full strength; pressing between two arms gives the diagonal, so ▲ + ◀ thrusts and steers with one thumb. Down, left and right drill that way; up flies on thrust (the CyberRig never drills up). Desktop maps arrows/WASD to the same actions.
 - **Run length:** an early Run lasts about 2–5 minutes from leaving the Surface to getting back. Fuel Upgrades let later Runs go deeper and longer.
 - **Gems:** 6 types, each worth more than the one before. They are named here as placeholders: Rust Quartz, Dust Opal, Ice Sapphire, Iron Garnet, Magma Ruby, Core Diamond (Ice Sapphire comes before Iron Garnet so each layer's main Gem matches its layer). Each layer has its own main Gem; the ancient core holds both Magma Ruby and the rarest, Core Diamond.
 - **Layers:** 5 layers, regolith → basalt → ice → iron-rich rock → ancient core. Each is harder to drill and burns more Fuel than the one above it. The ancient core goes on forever, so the game is mostly endless.
@@ -26,8 +26,23 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 - **The Boss's free Fuel:** if the Astronaut is broke and below 30 Fuel, refuelling tops up to 30 for free, so the game can never get stuck.
 - **Emergency Recall** never takes HypeCoin below 0.
 - **Shaft persistence:** every dug tile is saved, so the Shaft is still there on the next Run (until Earthquakes exist).
-- **Caves:** small open pockets from 10 m down, for variety.
+- **Caves:** small open pockets from 10 m down, for variety (reshaped in round 2, below).
 - **Hard landings:** falling faster than 520 px/s damages the Hull.
+
+## Round 2 decisions (2026-12-02, from playtest feedback)
+
+- **Boulders** are the first hazard: granite lumps that can't be drilled. None above 50 m; about 1 in 120 tiles at 50 m, rising by 0.04% per metre to a cap of 1 in 10. About a third of them come in small 2×2 clumps. No Gems inside. Pushing into one sparks and rattles, with a warning at most every 4 seconds.
+- **Ground looks like one mass, not blocks:** rock texture wraps seamlessly across tiles; each rock variant has its own interior pattern blended into a shared edge band, so there's no visible grid or repeat. Every layer has its own look: speckled regolith, banded basalt, cracked ice, red-veined iron rock, and dark Ancient Core with glowing magma veins.
+- **Carved tunnels:** dug tiles and caves get a jagged rock lip and soft shadow on every side that touches rock, recalculated as you dig. Layer boundaries are jagged instead of straight lines.
+- **Caves** are now irregular blobs from smooth noise (about 5% of tiles from 10 m down) instead of 2×2 squares. This reshapes caves in existing saves; dug tiles stay dug.
+- **Darkness:** the dig darkens from 4 m down to 88% at about 130 m, leaving a lit circle around the CyberRig.
+- **The CyberRig changes with Upgrades** (art in `src/art/rigArt.ts`):
+  - Drill Speed: the bit goes steel → bronze → gold → diamond (glows) → plasma (glows), getting longer with more grooves.
+  - Fuel Tank: red side tanks, 1 small pair → bigger pair → a second pair below → glowing gauges.
+  - Cargo Hold: the hopper on top gets wider and taller, with a yellow rim and Gem glints in bigger holds.
+  - Hull: white → riveted grey → orange armour → titanium with blue trim → black and gold.
+  - The Depot panel shows your current CyberRig, so you see the change the moment you buy.
+- **Surface:** distant hills, a pale sun and two moons in the sky.
 
 ## World
 

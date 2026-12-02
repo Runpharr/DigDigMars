@@ -1,10 +1,10 @@
 # DigDigMars
 A fun mobile or browser game: drill into Mars for Gems, fly them back to the Surface, sell them, upgrade your CyberRig, and go deeper.
 
-**Play:** https://runpharr.github.io/DigDigMars/ (once GitHub Pages is on)
+**Play:** https://runpharr.github.io/DigDigMars/
 
 ## Controls
-- **Phone:** the joystick in the bottom-left. Push ▼ ◀ ▶ to drill that way, and ▲ to fly.
+- **Phone:** the D-pad in the bottom-left. Press ▼ ◀ ▶ to drill that way, and ▲ to fly. Press between two arms for a diagonal (▲ + ◀ flies left).
 - **Keyboard:** arrow keys or WASD. Enter opens or closes the Depot at the Surface.
 
 ## Develop

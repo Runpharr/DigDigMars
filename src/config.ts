@@ -16,7 +16,15 @@ export const PAD_COLS = 3; // the Surface depot's landing pad (columns 0..PAD_CO
 export const SPAWN_COL = 1; // the CyberRig starts, and is recalled to, the landing pad
 export const NO_GEM_DEPTH = 2; // the first rows below the Surface hold no Gems
 export const CAVE_START_DEPTH = 10;
-export const CAVE_CHANCE = 0.05;
+export const CAVE_THRESHOLD = 0.85; // cave noise above this is open space (about 5% of tiles, as before)
+
+// ---- Boulders: solid rock the CyberRig can't drill ----
+export const BOULDER_START_DEPTH = 50; // none above this depth
+export const BOULDER_CHANCE_START = 0.008; // per tile at BOULDER_START_DEPTH ("very sparse")
+export const BOULDER_CHANCE_PER_M = 0.0004; // grows this much per metre deeper
+export const BOULDER_CHANCE_MAX = 0.1;
+export const BOULDER_CLUMP_SHARE = 0.3; // extra chance that a boulder spreads over a 2x2 block
+export const BOULDER_BUMP_SPEED = 200; // pushing into a Boulder faster than this rattles the CyberRig
 
 // ---- CyberRig movement ----
 export const RIG_SIZE = 52; // fits through a one-tile Shaft
@@ -28,6 +36,7 @@ export const CARGO_THRUST_PENALTY = 0.012; // thrust is divided by (1 + weight *
 export const MAX_RISE_SPEED = 380;
 export const MAX_FALL_SPEED = 900;
 export const SIDE_DRILL_DELAY_MS = 140; // push against a wall this long to start drilling it
+export const CAMERA_LEAD = 120; // px the camera looks below the CyberRig, so more ground below is in view
 
 // ---- Fuel, drilling and Hull ----
 export const BASE_DRILL_MS = 330; // per point of hardness at drill speed 1

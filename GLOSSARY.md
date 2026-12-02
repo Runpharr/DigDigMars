@@ -58,6 +58,10 @@ _Avoid_: Fill, debris, dirt
 Bracing bought for a Shaft that keeps its braced section open through Earthquakes.
 _Avoid_: Struts, beams, reinforcement
 
+**Boulder**:
+A lump of solid granite in the ground that the CyberRig can't drill through, so the Astronaut has to go around it. Boulders start very sparse at 50 m and get more common deeper down. They never hold Gems.
+_Avoid_: Bedrock, solid rock, unbreakable block, obstacle
+
 **Water Pocket**:
 A hidden body of water in the ground that floods the Shaft when drilled into. Often holds rarer Gems.
 _Avoid_: Lake, aquifer, puddle

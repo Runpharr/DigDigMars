@@ -9,7 +9,8 @@ import type { Profile } from '../systems/profile';
 import { cargoWeight } from '../systems/run';
 import { saveProfile } from '../systems/save';
 import { Button } from '../ui/Button';
-import { Joystick } from '../ui/Joystick';
+import { DPad } from '../ui/DPad';
+import { ensureRigTexture } from '../entities/rigTexture';
 
 const FONT = 'Arial Black, Arial, sans-serif';
 const W = GAME_WIDTH;
@@ -20,10 +21,10 @@ interface Bar {
   width: number;
 }
 
-/** The HUD, joystick, toasts and the Surface panel. Runs in parallel with Game so the camera never moves it. */
+/** The HUD, D-pad, toasts and the Surface panel. Runs in parallel with Game so the camera never moves it. */
 export class UIScene extends Phaser.Scene {
   private profile!: Profile;
-  private joystick!: Joystick;
+  private dpad!: DPad;
   private fuelBar!: Bar;
   private hullBar!: Bar;
   private cargoText!: Phaser.GameObjects.Text;
@@ -45,11 +46,11 @@ export class UIScene extends Phaser.Scene {
 
     this.makeHud();
 
-    const r = 120;
-    const jx = SAFE_MARGIN + r + 10;
-    const jy = H - SAFE_MARGIN - r - 10;
-    this.joystick = new Joystick(this, jx, jy, r, new Phaser.Geom.Rectangle(0, H * 0.45, W * 0.62, H * 0.55));
-    this.registry.set(REG.stick, this.joystick.vector);
+    const size = 150;
+    const px = SAFE_MARGIN + size;
+    const py = H - SAFE_MARGIN - size;
+    this.dpad = new DPad(this, px, py, size, new Phaser.Geom.Rectangle(0, H * 0.5, W * 0.6, H * 0.5));
+    this.registry.set(REG.stick, this.dpad.vector);
 
     this.shopButton = new Button(this, W - SAFE_MARGIN - 120, H - SAFE_MARGIN - 70, 230, 110, 'DEPOT', () =>
       this.openShop(),
@@ -160,7 +161,10 @@ export class UIScene extends Phaser.Scene {
       return t;
     };
 
-    text(W / 2, 105, 44).setText('SURFACE DEPOT');
+    text(W / 2 - 50, 105, 44).setText('SURFACE DEPOT');
+    // Your CyberRig as it looks now; it changes as you buy Upgrades.
+    const preview = this.add.image(W - 95, 112, ensureRigTexture(this, this.profile.upgrades)).setScale(1.5);
+    items.push(preview);
     const coins = text(W / 2, 160, 30, '#ffe066');
     const cargoLine = text(W / 2, 205, 22, '#ffd0a8');
     cargoLine.setWordWrapWidth(W - 100);
@@ -190,7 +194,10 @@ export class UIScene extends Phaser.Scene {
       const name = text(70, y - 16, 28, '#ffffff', 0);
       const detail = text(70, y + 20, 22, '#ffd0a8', 0);
       const buy = new Button(this, W - 190, y, 240, 92, '', () => {
-        if (buyUpgrade(this.profile, def.id)) after(`${def.name} upgraded!`);
+        if (buyUpgrade(this.profile, def.id)) {
+          this.game.events.emit(EVENTS.upgraded);
+          after(`${def.name} upgraded!`);
+        }
       }, { fill: 0x2e8b57, fontSize: 28 });
       items.push(buy);
       return { def, name, detail, buy };
@@ -207,6 +214,7 @@ export class UIScene extends Phaser.Scene {
       () => {
         const p = this.profile;
         const stats = rigStats(p.upgrades);
+        preview.setTexture(ensureRigTexture(this, p.upgrades));
         coins.setText(`${Math.floor(p.hypeCoin)} HypeCoin   ·   Deepest ${p.deepest} m`);
         cargoLine.setText(this.describeCargo());
 
@@ -255,16 +263,16 @@ export class UIScene extends Phaser.Scene {
     if (this.shop.visible) return;
     this.refreshShop();
     this.shop.setVisible(true);
-    this.joystick.setVisible(false);
-    this.joystick.enabled = false;
+    this.dpad.setVisible(false);
+    this.dpad.enabled = false;
     this.registry.set(REG.shopOpen, true);
   }
 
   private closeShop() {
     if (!this.shop.visible) return;
     this.shop.setVisible(false);
-    this.joystick.setVisible(true);
-    this.joystick.enabled = true;
+    this.dpad.setVisible(true);
+    this.dpad.enabled = true;
     this.registry.set(REG.shopOpen, false);
   }
 }

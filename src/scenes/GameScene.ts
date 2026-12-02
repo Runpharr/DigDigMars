@@ -1,21 +1,31 @@
 import Phaser from 'phaser';
 import {
-  AIR_CONTROL, AUTOSAVE_MS, CHUNK_ROWS, GEMS, IMPACT_SAFE_SPEED, MAX_DEPTH, MAX_FALL_SPEED,
-  MAX_RISE_SPEED, MOVE_SPEED, PAD_COLS, SIDE_DRILL_DELAY_MS, SKY_ROWS, SPAWN_COL, TILE_SIZE,
-  WORLD_COLS,
+  AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, CHUNK_ROWS, GAME_HEIGHT, GAME_WIDTH, GEMS, IMPACT_SAFE_SPEED, LAYERS,
+  MAX_DEPTH, MAX_FALL_SPEED, MAX_RISE_SPEED, MOVE_SPEED, PAD_COLS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
+  SPAWN_COL, TILE_SIZE, WORLD_COLS,
 } from '../config';
+import { RIG_TEX } from '../art/rigArt';
+import { BOULDER_VARIANTS, MASK, ROCK_VARIANTS, TILE } from '../art/tileArt';
+import { applyRigLook } from '../entities/rigTexture';
 import { EVENTS, REG, type Stick } from '../events';
 import { rigStats } from '../systems/economy';
 import type { Profile } from '../systems/profile';
+import { hash3 } from '../systems/rng';
 import {
   burnFuel, cargoWeight, damageHull, drillFuel, drillTimeMs, emergencyRecall, impactDamage,
   needsRecall, thrustAccel, thrustFuel, tryAddGem,
 } from '../systems/run';
 import { saveProfile } from '../systems/save';
-import { gemIndex, generateChunk, layerAt } from '../systems/terrain';
-import { TILE } from './PreloadScene';
+import { cellAt, gemIndex, generateChunk, layerAt, layerIndexAt } from '../systems/terrain';
 
 const T = TILE_SIZE;
+const VARIANT_SALT = 0x7a71e5;
+const isBoulderIndex = (i: number) => i >= TILE.boulder(0, 0) && i <= TILE.boulder(LAYERS.length - 1, BOULDER_VARIANTS - 1);
+
+/** Darkness starts a few metres down and deepens until the CyberRig's lights are all you have. */
+function darknessAt(depth: number): number {
+  return Math.max(0, Math.min(0.88, (depth - 4) / 140));
+}
 
 /** The dig itself: terrain, the CyberRig, drilling, flying, Fuel/Hull and the Emergency Recall. */
 export class GameScene extends Phaser.Scene {
@@ -27,6 +37,8 @@ export class GameScene extends Phaser.Scene {
   private collider!: Phaser.Physics.Arcade.Collider;
   private flame!: Phaser.GameObjects.Particles.ParticleEmitter;
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private darkness!: Phaser.GameObjects.Image;
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
   private dug = new Set<number>();
@@ -39,6 +51,7 @@ export class GameScene extends Phaser.Scene {
   private lowFuelWarned = false;
   private saveTimer = 0;
   private padWarnedAt = -Infinity;
+  private boulderWarnedAt = -Infinity;
   private drill: {
     tile: Phaser.Tilemaps.Tile;
     tc: number;
@@ -67,12 +80,8 @@ export class GameScene extends Phaser.Scene {
     const worldW = WORLD_COLS * T;
     const worldH = (SKY_ROWS + MAX_DEPTH) * T;
 
-    // Sky and the Surface depot
-    const sky = this.add.graphics();
-    sky.fillGradientStyle(0x6b2a14, 0x6b2a14, 0xe39a64, 0xe39a64, 1);
-    sky.fillRect(0, 0, worldW, SKY_ROWS * T);
-    sky.fillStyle(0xf3c08e, 0.9);
-    sky.fillCircle(worldW - 150, 140, 46);
+    // Sky, distant hills and the Surface depot
+    this.drawSky(worldW);
     this.drawDepot();
 
     // Terrain: a background wall, the drillable ground, and Gems on top
@@ -81,8 +90,8 @@ export class GameScene extends Phaser.Scene {
     this.back = map.createBlankLayer('back', tiles)!;
     this.ground = map.createBlankLayer('ground', tiles)!;
     this.gems = map.createBlankLayer('gems', tiles)!;
-    // Register the rock indices first so tiles placed later (as chunks load) collide too.
-    this.ground.setCollision([0, 1, 2, 3, 4]);
+    // Register the solid indices first so tiles placed later (as chunks load) collide too.
+    this.ground.setCollision(Array.from({ length: TILE.lastSolid + 1 }, (_, i) => i));
     this.ensureChunks(0);
 
     // Landing pad over the depot columns
@@ -94,7 +103,8 @@ export class GameScene extends Phaser.Scene {
 
     // The CyberRig
     const spawn = this.spawnPoint();
-    this.rig = this.physics.add.sprite(spawn.x, spawn.y, 'rig');
+    this.rig = this.physics.add.sprite(spawn.x, spawn.y, '__DEFAULT');
+    applyRigLook(this.rig, this.profile.upgrades);
     this.rig.setCollideWorldBounds(true);
     this.rig.setMaxVelocity(MOVE_SPEED, MAX_FALL_SPEED);
     this.rig.setDepth(5);
@@ -122,10 +132,27 @@ export class GameScene extends Phaser.Scene {
     });
     this.dust.setDepth(6);
 
+    this.sparks = this.add.particles(0, 0, 'pixel', {
+      speed: { min: 80, max: 220 },
+      lifespan: 260,
+      scale: { start: 1, end: 0 },
+      tint: [0xffffff, 0xffe066, 0x9aa2ad],
+      emitting: false,
+    });
+    this.sparks.setDepth(6);
+
+    // Gets darker with depth; drawn over the world but under the HUD scene
+    this.darkness = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2 - CAMERA_LEAD, 'darkness').setScrollFactor(0).setDepth(20).setAlpha(0);
+
+    // When an Upgrade is bought, the CyberRig's look changes.
+    const onUpgraded = () => applyRigLook(this.rig, this.profile.upgrades);
+    this.game.events.on(EVENTS.upgraded, onUpgraded);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(EVENTS.upgraded, onUpgraded));
+
     const cam = this.cameras.main;
     cam.setBounds(0, 0, worldW, worldH);
     cam.startFollow(this.rig, true, 0.15, 0.15);
-    cam.setFollowOffset(0, -120);
+    cam.setFollowOffset(0, -CAMERA_LEAD); // keep the CyberRig above centre, to see more ground below
     cam.setBackgroundColor('#1a0d0a');
 
     const kb = this.input.keyboard!;
@@ -168,7 +195,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.wasOnGround = onGround;
 
-    // Thrust (joystick up)
+    // Thrust (D-pad up)
     const thrusting = input.y < -0.3 && this.profile.fuel > 0;
     if (thrusting) {
       body.setAccelerationY(-thrustAccel(weight) * Math.min(1, -input.y * 1.25));
@@ -213,6 +240,7 @@ export class GameScene extends Phaser.Scene {
     const depth = Math.max(0, row - SKY_ROWS + 1);
     this.registry.set(REG.depth, depth);
     if (depth > this.profile.deepest) this.profile.deepest = depth;
+    this.darkness.setAlpha(darknessAt(depth));
     this.ensureChunks(Math.max(0, row - SKY_ROWS));
 
     if (underground) {
@@ -262,6 +290,10 @@ export class GameScene extends Phaser.Scene {
     }
     const tile = this.ground.getTileAt(tc, tr);
     if (!tile || this.profile.fuel <= 0) return;
+    if (isBoulderIndex(tile.index)) {
+      this.bumpBoulder(tc, tr, dx, dy);
+      return;
+    }
 
     const stats = rigStats(this.profile.upgrades);
     const hardness = layerAt(depth).hardness;
@@ -329,6 +361,12 @@ export class GameScene extends Phaser.Scene {
       this.dug.add(key);
       this.profile.dug.push(key);
     }
+    // The new hole and its open neighbours get fresh tunnel edges.
+    this.refreshBack(tc, depth);
+    this.refreshBack(tc - 1, depth);
+    this.refreshBack(tc + 1, depth);
+    this.refreshBack(tc, depth - 1);
+    this.refreshBack(tc, depth + 1);
 
     this.dust.emitting = false;
     this.rig.setAngle(0);
@@ -386,22 +424,100 @@ export class GameScene extends Phaser.Scene {
   }
 
   private fillChunk(index: number) {
-    const cells = generateChunk(this.profile.seed, index, WORLD_COLS, CHUNK_ROWS);
+    const seed = this.profile.seed;
+    const cells = generateChunk(seed, index, WORLD_COLS, CHUNK_ROWS);
     cells.forEach((row, r) => {
       const depth = index * CHUNK_ROWS + r;
       if (depth >= MAX_DEPTH) return;
       const mapRow = SKY_ROWS + depth;
       row.forEach((cell, c) => {
-        this.back.putTileAt(TILE.back(cell.layer), c, mapRow);
-        if (!cell.solid || this.dug.has(depth * WORLD_COLS + c)) return;
-        this.ground.putTileAt(TILE.rock(cell.layer), c, mapRow);
+        const open = !cell.solid || this.dug.has(depth * WORLD_COLS + c);
+        this.back.putTileAt(TILE.back(cell.layer, open ? this.backMask(c, depth) : 0), c, mapRow);
+        if (open) return;
+        const roll = hash3(seed ^ VARIANT_SALT, c, depth);
+        let tileIndex: number;
+        if (cell.boulder) {
+          tileIndex = TILE.boulder(cell.layer, roll < 0.5 ? 0 : 1);
+        } else if (cell.layer > 0 && depth === LAYERS[cell.layer].startDepth) {
+          tileIndex = TILE.transition(cell.layer);
+        } else {
+          // Mostly plain rock, with pebbly variants mixed in.
+          tileIndex = TILE.rock(cell.layer, roll < 0.4 ? 0 : 1 + Math.floor(((roll - 0.4) / 0.6) * (ROCK_VARIANTS - 1)));
+        }
+        this.ground.putTileAt(tileIndex, c, mapRow);
         if (cell.gem) this.gems.putTileAt(TILE.gem(gemIndex(cell.gem)), c, mapRow);
       });
     });
   }
 
+  /** Is this tile solid rock right now? Works for chunks that haven't loaded yet too. */
+  private solidAt(col: number, depth: number): boolean {
+    if (col < 0 || col >= WORLD_COLS) return true;
+    if (depth < 0) return false; // open sky
+    if (depth >= MAX_DEPTH) return true;
+    return cellAt(this.profile.seed, col, depth).solid && !this.dug.has(depth * WORLD_COLS + col);
+  }
+
+  private backMask(col: number, depth: number): number {
+    return (
+      (this.solidAt(col, depth - 1) ? MASK.up : 0) |
+      (this.solidAt(col + 1, depth) ? MASK.right : 0) |
+      (this.solidAt(col, depth + 1) ? MASK.down : 0) |
+      (this.solidAt(col - 1, depth) ? MASK.left : 0)
+    );
+  }
+
+  /** Redraw one tile's tunnel background (only if its chunk is loaded; otherwise it's drawn on load). */
+  private refreshBack(col: number, depth: number) {
+    if (col < 0 || col >= WORLD_COLS || depth < 0 || depth >= MAX_DEPTH) return;
+    if (!this.filledChunks.has(Math.floor(depth / CHUNK_ROWS))) return;
+    if (this.solidAt(col, depth)) return;
+    this.back.putTileAt(TILE.back(layerIndexAt(depth), this.backMask(col, depth)), col, SKY_ROWS + depth);
+  }
+
+  /** Pushing into a Boulder: it won't drill, so rattle, spark and say so (not every frame). */
+  private bumpBoulder(tc: number, tr: number, dx: number, dy: number) {
+    this.sideHoldMs = 0;
+    const x = tc * T + T / 2 - dx * (T / 2);
+    const y = tr * T + T / 2 - dy * (T / 2);
+    this.sparks.explode(6, x, y);
+    if (this.time.now - this.boulderWarnedAt > 4000) {
+      this.boulderWarnedAt = this.time.now;
+      this.cameras.main.shake(90, 0.004);
+      this.toast("Boulder! Can't drill it — go around.", '#c8d2e0');
+    }
+  }
+
   private spawnPoint() {
-    return { x: SPAWN_COL * T + T / 2, y: SKY_ROWS * T - this.textures.get('rig').source[0].height / 2 - 1 };
+    return { x: SPAWN_COL * T + T / 2, y: SKY_ROWS * T - RIG_TEX / 2 - 1 };
+  }
+
+  private drawSky(worldW: number) {
+    const g = this.add.graphics();
+    const h = SKY_ROWS * T;
+    g.fillGradientStyle(0x4a1a0c, 0x4a1a0c, 0xe39a64, 0xe39a64, 1);
+    g.fillRect(0, 0, worldW, h);
+    // a pale sun and two moons
+    g.fillStyle(0xf8d9b0, 0.95);
+    g.fillCircle(worldW - 150, 150, 40);
+    g.fillStyle(0xd9c1a8, 0.7);
+    g.fillCircle(worldW - 330, 90, 10);
+    g.fillCircle(420, 120, 6);
+    // two ranges of hills, far (pale) and near (darker)
+    const ridge = (base: number, amp: number, color: number, seed: number) => {
+      g.fillStyle(color, 1);
+      g.beginPath();
+      g.moveTo(0, h);
+      for (let x = 0; x <= worldW; x += 24) {
+        const y = base - amp * (0.5 + 0.3 * Math.sin(x * 0.006 + seed) + 0.2 * Math.sin(x * 0.019 + seed * 2));
+        g.lineTo(x, y);
+      }
+      g.lineTo(worldW, h);
+      g.closePath();
+      g.fillPath();
+    };
+    ridge(h - 60, 120, 0xc97a52, 1);
+    ridge(h - 10, 80, 0xa4512f, 4);
   }
 
   private drawDepot() {

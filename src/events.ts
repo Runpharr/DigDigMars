@@ -2,7 +2,7 @@
 
 export const REG = {
   profile: 'profile', // Profile: the live, saved game state
-  stick: 'stick', // { x, y } in -1..1 from the on-screen joystick
+  stick: 'stick', // { x, y } in -1..1 from the on-screen D-pad
   atSurface: 'atSurface', // boolean: the CyberRig is parked at the Surface
   shopOpen: 'shopOpen', // boolean: the Surface panel is showing
   depth: 'depth', // number: current depth in m
@@ -11,6 +11,7 @@ export const REG = {
 export const EVENTS = {
   toast: 'toast', // (message: string, color?: string)
   arrivedSurface: 'arrived-surface', // the CyberRig just came back up (or was recalled)
+  upgraded: 'upgraded', // an Upgrade was bought, so the CyberRig's look changes
 } as const;
 
 export interface Stick {

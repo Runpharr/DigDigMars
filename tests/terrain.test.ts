@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GEMS, LAYERS, NO_GEM_DEPTH } from '../src/config';
-import { cellAt, gemIndex, generateChunk, layerIndexAt } from '../src/systems/terrain';
+import { BOULDER_CHANCE_MAX, BOULDER_START_DEPTH, GEMS, LAYERS, NO_GEM_DEPTH } from '../src/config';
+import { boulderChance, cellAt, gemIndex, generateChunk, layerIndexAt } from '../src/systems/terrain';
 
 const COLS = 15;
 const ROWS = 32;
@@ -36,7 +36,7 @@ describe('terrain', () => {
   it('keeps the top rows solid and gem-free', () => {
     for (let depth = 0; depth < NO_GEM_DEPTH; depth++) {
       for (let c = 0; c < COLS; c++) {
-        expect(cellAt(5, c, depth)).toMatchObject({ solid: true, gem: null });
+        expect(cellAt(5, c, depth)).toMatchObject({ solid: true, boulder: false, gem: null });
       }
     }
   });
@@ -60,6 +60,56 @@ describe('terrain', () => {
       return total / count;
     };
     for (let i = 1; i < LAYERS.length; i++) expect(avgValue(i)).toBeGreaterThan(avgValue(i - 1));
+  });
+
+  describe('Boulders', () => {
+    const share = (from: number, to: number) => {
+      let boulders = 0;
+      let tiles = 0;
+      for (let seed = 0; seed < 30; seed++) {
+        for (let depth = from; depth < to; depth++) {
+          for (let c = 0; c < COLS; c++) {
+            tiles++;
+            if (cellAt(seed, c, depth).boulder) boulders++;
+          }
+        }
+      }
+      return boulders / tiles;
+    };
+
+    it('never appear above 50 m', () => {
+      expect(share(0, BOULDER_START_DEPTH)).toBe(0);
+    });
+
+    it('start very sparse at 50 m and grow more common with depth', () => {
+      const shallow = share(BOULDER_START_DEPTH, BOULDER_START_DEPTH + 20);
+      const deep = share(300, 320);
+      expect(shallow).toBeGreaterThan(0);
+      expect(shallow).toBeLessThan(0.03);
+      expect(deep).toBeGreaterThan(shallow * 2);
+      expect(boulderChance(100_000)).toBe(BOULDER_CHANCE_MAX);
+    });
+
+    it('are solid and never hold Gems', () => {
+      for (let seed = 0; seed < 10; seed++) {
+        for (let depth = BOULDER_START_DEPTH; depth < 400; depth++) {
+          for (let c = 0; c < COLS; c++) {
+            const cell = cellAt(seed, c, depth);
+            if (cell.boulder) expect(cell).toMatchObject({ solid: true, gem: null });
+          }
+        }
+      }
+    });
+
+    it('never fill a whole row, so there is always a way down', () => {
+      for (let seed = 0; seed < 40; seed++) {
+        for (let depth = BOULDER_START_DEPTH; depth < 1000; depth++) {
+          let blocked = 0;
+          for (let c = 0; c < COLS; c++) if (cellAt(seed, c, depth).boulder) blocked++;
+          expect(blocked).toBeLessThan(COLS);
+        }
+      }
+    });
   });
 
   it('only puts Core Diamonds in the Ancient Core', () => {
