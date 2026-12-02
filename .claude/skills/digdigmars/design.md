@@ -10,20 +10,22 @@
 4. Buy upgrades (drill speed, fuel tank, cargo, hull) so you can dig deeper.
 5. Repeat, reaching harder layers that hold more valuable finds.
 
-## Controls
+## Decisions (2026-12-01)
 
-- Mobile: a virtual joystick or swipe to move and dig, plus a button to return to base.
-- Desktop: arrows/WASD.
+Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or "drill", read Gem and CyberRig.
+
+- **Controls:** virtual joystick in the bottom-left. Down, left and right drill that way; up flies on thrust (the CyberRig never drills up). Desktop maps arrows/WASD to the same actions.
+- **Run length:** an early Run lasts about 2–5 minutes from leaving the Surface to getting back. Fuel Upgrades let later Runs go deeper and longer.
+- **Gems:** 6 types, each worth more than the one before. They are named here as placeholders: Rust Quartz, Dust Opal, Iron Garnet, Ice Sapphire, Magma Ruby, Core Diamond. Each layer has its own main Gem; the ancient core holds both Magma Ruby and the rarest, Core Diamond.
+- **Layers:** 5 layers, regolith → basalt → ice → iron-rich rock → ancient core. Each is harder to drill and burns more Fuel than the one above it. The ancient core goes on forever, so the game is mostly endless.
 
 ## World
 
 - Tile-based terrain, generated from a seed, in horizontal layers that get harder with depth.
-- Layers (open question): regolith → basalt → ice → iron-rich rock → ancient core
 
 ## Open questions
 
-- Session length target (2-minute runs, or longer saves)?
-- Win condition, or endless digging?
+- Win condition beyond endless digging?
 - Hazards: lava pockets, cave-ins, dust storms?
 - Monetization (none / ads / one-time purchase)?
 - Art style (pixel art or vector)?
