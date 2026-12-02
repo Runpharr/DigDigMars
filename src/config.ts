@@ -58,6 +58,7 @@ export const AUTOSAVE_MS = 10_000;
 // ---- Escape Bore: a one-use blast straight up, Gems and all ----
 export const ESCAPE_BORE_PRICE = 300; // HypeCoin; about two early hauls
 export const ESCAPE_BORE_RISE = 500; // m blasted upward; from shallower than this it reaches the Surface
+export const ESCAPE_BORE_UNLOCK_DEPTH = 100; // m; the Depot sells it once you've been this deep
 export const ESCAPE_BORE_ARM_MS = 2000; // tap BORE, then tap again within this long to fire
 export const DEPOT_CLOSE_LOCK_MS = 1000; // after the Depot opens by itself on landing, it can't be closed this long (a thumb still on the D-pad)
 

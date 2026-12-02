@@ -46,12 +46,13 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 
 ## Escape Bore (2026-12-02, built from GLOSSARY.md)
 
+- **Unlock:** the Depot sells it only once you've been 100 m deep; before that its row says "Reach 100 m to unlock" (playtest change, 2026-12-02).
 - **Buying:** 300 HypeCoin at the Depot, in its own row under the Upgrades. Only one can be carried; the row says LOADED while you have it. It's kept in the save.
 - **Firing:** a purple BORE button shows underground while carrying one (where DEPOT sits at the Surface). Tap once to arm it (it says FIRE! for 2 seconds), then tap again to fire, so a stray tap can't waste it. Keyboard: B twice.
 - **Effect:** a shake, a white flash, and the CyberRig is 500 m higher with all its Gems, Fuel and Hull untouched. It blasts through Boulders; Gems in its path are destroyed.
   - From shallower than 500 m it goes straight to the Depot, and the Depot opens as on any landing.
-  - Deeper, it stops 500 m up, standing on a one-tile rock plug so it doesn't fall back down the new Shaft. If that spot is a cave, it stops a little lower, where there's rock to stand on.
-- **The new Shaft** it leaves stays dug, so it's a quick way back down next Run (drill through the plug).
+  - Deeper, it stops 500 m up and also drills one tile left and right there, landing the CyberRig in a side pocket with rock under it, so it doesn't fall back down the new Shaft. From there the Astronaut drills back across to their old tunnel to get out. If neither pocket has rock under it (a cave), it stops a little lower where one does (playtest change, 2026-12-02; this replaced a rock plug).
+- **The new Shaft** it leaves stays dug, all the way down, so it's a quick way back down next Run.
 
 ## World
 

@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import {
-  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, GAME_HEIGHT, GAME_WIDTH, SAFE_MARGIN, UPGRADES, type GemId, type UpgradeId,
+  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, GAME_HEIGHT, GAME_WIDTH, SAFE_MARGIN, UPGRADES, type GemId, type UpgradeId,
 } from '../config';
 import { EVENTS, REG } from '../events';
 import {
   buyUpgrade, cargoCount, cargoValue, gemDef, refuel, refuelQuote, repair, repairQuote, rigStats,
   sellAll, upgradePrice,
 } from '../systems/economy';
-import { buyEscapeBore } from '../systems/escapeBore';
+import { buyEscapeBore, escapeBoreUnlocked } from '../systems/escapeBore';
 import type { Profile } from '../systems/profile';
 import { cargoWeight } from '../systems/run';
 import { saveProfile } from '../systems/save';
@@ -235,7 +235,6 @@ export class UIScene extends Phaser.Scene {
     const boreY = 625 + UPGRADES.length * 95;
     const boreName = text(70, boreY - 16, 28, '#e0b3ff', 0);
     const boreDetail = text(70, boreY + 20, 22, '#ffd0a8', 0);
-    boreDetail.setText(`${ESCAPE_BORE_RISE} m straight up, Gems and all`);
     const boreBuy = new Button(this, W - 190, boreY, 240, 92, '', () => {
       if (buyEscapeBore(this.profile)) after('Escape Bore loaded! Tap BORE underground.');
     }, { fill: 0x8e44ad, fontSize: 28 });
@@ -281,10 +280,12 @@ export class UIScene extends Phaser.Scene {
           row.buy.setText(price === null ? 'MAX' : `${price} HC`).setEnabled(price !== null && p.hypeCoin >= price);
         }
 
+        const open = escapeBoreUnlocked(p);
         boreName.setText(p.escapeBore ? 'Escape Bore  (carrying 1)' : 'Escape Bore');
+        boreDetail.setText(open ? `${ESCAPE_BORE_RISE} m straight up, Gems and all` : `Reach ${ESCAPE_BORE_UNLOCK_DEPTH} m to unlock`);
         boreBuy
-          .setText(p.escapeBore ? 'LOADED' : `${ESCAPE_BORE_PRICE} HC`)
-          .setEnabled(!p.escapeBore && p.hypeCoin >= ESCAPE_BORE_PRICE);
+          .setText(p.escapeBore ? 'LOADED' : open ? `${ESCAPE_BORE_PRICE} HC` : 'LOCKED')
+          .setEnabled(open && !p.escapeBore && p.hypeCoin >= ESCAPE_BORE_PRICE);
       },
     ];
   }

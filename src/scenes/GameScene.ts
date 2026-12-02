@@ -423,15 +423,15 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * The Escape Bore: a white flash and a roar, then the CyberRig is 500 m higher (or at the Depot)
-   * with all its Gems, and a new vertical stretch of Shaft below it. Blasts through Boulders;
-   * Gems in the way are destroyed.
+   * with all its Gems, and a new vertical stretch of Shaft below it. Deep down it lands in a side
+   * pocket so it doesn't fall back. Blasts through Boulders; Gems in the way are destroyed.
    */
   private fireEscapeBore() {
     const row = Math.floor(this.rig.y / T);
     const fromDepth = row - SKY_ROWS;
     if (this.busy || this.drill || !this.profile.escapeBore || fromDepth < 1) return;
     const col = Math.floor(this.rig.x / T);
-    const plan = planEscapeBore(col, fromDepth, (d) => this.solidAt(col, d));
+    const plan = planEscapeBore(col, fromDepth, (c, d) => this.solidAt(c, d));
     this.profile.escapeBore = false;
 
     this.busy = true;
@@ -451,24 +451,22 @@ export class GameScene extends Phaser.Scene {
 
     this.time.delayedCall(320, () => {
       cam.flash(500, 255, 240, 220);
-      for (const d of plan.carve) {
-        const key = d * WORLD_COLS + col;
+      for (const { col: c, depth: d } of plan.carve) {
+        const key = d * WORLD_COLS + c;
         if (!this.dug.has(key)) {
           this.dug.add(key);
           this.profile.dug.push(key);
         }
-        this.ground.removeTileAt(col, SKY_ROWS + d);
-        this.gems.removeTileAt(col, SKY_ROWS + d);
+        this.ground.removeTileAt(c, SKY_ROWS + d);
+        this.gems.removeTileAt(c, SKY_ROWS + d);
       }
-      for (const d of plan.carve) {
-        this.refreshBack(col, d);
-        this.refreshBack(col - 1, d);
-        this.refreshBack(col + 1, d);
+      for (const { col: c, depth: d } of plan.carve) {
+        for (const [dc, dd] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) this.refreshBack(c + dc, d + dd);
       }
-      this.refreshBack(col, plan.landDepth + 1);
 
-      const to = plan.reachesSurface ? this.spawnPoint() : { x: col * T + T / 2, y: (SKY_ROWS + plan.landDepth) * T + T / 2 };
-      this.ensureChunks(plan.landDepth);
+      const { land } = plan;
+      const to = plan.reachesSurface ? this.spawnPoint() : { x: land.col * T + T / 2, y: (SKY_ROWS + land.depth) * T + T / 2 };
+      this.ensureChunks(land.depth);
       this.tweens.killTweensOf(this.rig); // the lift-off nudge must not drag it back after the jump
       this.rig.setPosition(to.x, to.y);
       body.reset(to.x, to.y);
@@ -480,7 +478,12 @@ export class GameScene extends Phaser.Scene {
       cam.centerOn(to.x, to.y + CAMERA_LEAD);
       this.busy = false;
       this.registry.set(REG.boring, false);
-      this.toast(plan.reachesSurface ? 'Escape Bore! Straight home.' : `Escape Bore! Up ${fromDepth - plan.landDepth} m`, '#e0b3ff');
+      if (plan.reachesSurface) {
+        this.toast('Escape Bore! Straight home.', '#e0b3ff');
+      } else {
+        this.toast(`Escape Bore! Up ${fromDepth - land.depth} m`, '#e0b3ff');
+        this.toast('Drill back to your tunnel', '#ffe2c4');
+      }
       this.persist();
       // Arriving at the Surface is picked up by afterMove (it opens the Depot) on the next frame.
     });

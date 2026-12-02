@@ -1,13 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, PAD_COLS } from '../src/config';
-import { buyEscapeBore, planEscapeBore } from '../src/systems/escapeBore';
+import { ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, PAD_COLS } from '../src/config';
+import { buyEscapeBore, escapeBoreUnlocked, planEscapeBore } from '../src/systems/escapeBore';
 import { freshProfile } from '../src/systems/profile';
 
 const allSolid = () => true;
+const unlocked = () => {
+  const p = freshProfile(1);
+  p.deepest = ESCAPE_BORE_UNLOCK_DEPTH;
+  return p;
+};
 
 describe('buyEscapeBore', () => {
-  it('buys one when affordable', () => {
+  it('is locked until the Astronaut has reached the unlock depth', () => {
     const p = freshProfile(1);
+    p.hypeCoin = ESCAPE_BORE_PRICE * 2;
+    p.deepest = ESCAPE_BORE_UNLOCK_DEPTH - 1;
+    expect(escapeBoreUnlocked(p)).toBe(false);
+    expect(buyEscapeBore(p)).toBe(false);
+    p.deepest = ESCAPE_BORE_UNLOCK_DEPTH;
+    expect(buyEscapeBore(p)).toBe(true);
+  });
+
+  it('buys one when affordable', () => {
+    const p = unlocked();
     p.hypeCoin = ESCAPE_BORE_PRICE + 5;
     expect(buyEscapeBore(p)).toBe(true);
     expect(p.escapeBore).toBe(true);
@@ -15,14 +30,14 @@ describe('buyEscapeBore', () => {
   });
 
   it('refuses when broke', () => {
-    const p = freshProfile(1);
+    const p = unlocked();
     p.hypeCoin = ESCAPE_BORE_PRICE - 1;
     expect(buyEscapeBore(p)).toBe(false);
     expect(p.escapeBore).toBe(false);
   });
 
   it('carries only one at a time', () => {
-    const p = freshProfile(1);
+    const p = unlocked();
     p.hypeCoin = ESCAPE_BORE_PRICE * 3;
     buyEscapeBore(p);
     expect(buyEscapeBore(p)).toBe(false);
@@ -30,40 +45,48 @@ describe('buyEscapeBore', () => {
   });
 });
 
+const has = (plan: { carve: { col: number; depth: number }[] }, col: number, depth: number) =>
+  plan.carve.some((s) => s.col === col && s.depth === depth);
+
 describe('planEscapeBore', () => {
   it('from shallower than the rise, reaches the Surface and carves the whole column', () => {
     const plan = planEscapeBore(5, 40, allSolid);
     expect(plan.reachesSurface).toBe(true);
-    expect(plan.carve).toEqual(Array.from({ length: 40 }, (_, i) => i)); // depths 0..39
+    expect(plan.carve.map((s) => s.depth)).toEqual(Array.from({ length: 40 }, (_, i) => i));
   });
 
   it('never carves the landing pad', () => {
     const plan = planEscapeBore(PAD_COLS - 1, 30, allSolid);
-    expect(plan.reachesSurface).toBe(true);
-    expect(plan.carve).not.toContain(0);
-    expect(plan.carve).toContain(1);
+    expect(has(plan, PAD_COLS - 1, 0)).toBe(false);
+    expect(has(plan, PAD_COLS - 1, 1)).toBe(true);
   });
 
-  it('from deep down, rises ESCAPE_BORE_RISE and leaves a plug under the CyberRig', () => {
+  it('from deep down, rises ESCAPE_BORE_RISE and opens a pocket left and right to land in', () => {
     const from = 800;
+    const land = from - ESCAPE_BORE_RISE;
     const plan = planEscapeBore(4, from, allSolid);
-    const land = from - ESCAPE_BORE_RISE;
     expect(plan.reachesSurface).toBe(false);
-    expect(plan.landDepth).toBe(land);
-    expect(plan.carve).toContain(land);
-    expect(plan.carve).not.toContain(land + 1); // the plug it stands on
-    expect(plan.carve).toContain(land + 2);
-    expect(plan.carve).toContain(from - 1);
-    expect(plan.carve).not.toContain(from);
+    expect(plan.land.depth).toBe(land);
+    expect(Math.abs(plan.land.col - 4)).toBe(1); // in a side pocket, not over the Shaft
+    expect(has(plan, 3, land)).toBe(true);
+    expect(has(plan, 5, land)).toBe(true);
+    expect(has(plan, 4, land + 1)).toBe(true); // the new Shaft is open all the way down
+    expect(has(plan, 4, from - 1)).toBe(true);
+    expect(has(plan, 3, land + 1)).toBe(false); // the pocket's floor stays rock
   });
 
-  it('lands lower when the plug spot is open (a cave), so the CyberRig still has a floor', () => {
+  it('at the edge of the world, opens only the pocket that fits', () => {
+    const plan = planEscapeBore(0, 800, allSolid);
+    expect(plan.land.col).toBe(1);
+    expect(plan.carve.some((s) => s.col < 0)).toBe(false);
+  });
+
+  it('lands in the pocket that has a floor, or lower if neither does', () => {
     const from = 800;
     const land = from - ESCAPE_BORE_RISE;
-    const solid = (depth: number) => depth !== land + 1 && depth !== land + 2;
-    const plan = planEscapeBore(4, from, solid);
-    expect(plan.landDepth).toBe(land + 2);
-    expect(plan.carve).not.toContain(land + 3);
+    expect(planEscapeBore(4, from, (c, d) => !(c === 3 && d === land + 1)).land).toEqual({ col: 5, depth: land });
+    const cave = (_c: number, d: number) => d !== land + 1 && d !== land + 2;
+    expect(planEscapeBore(4, from, cave).land.depth).toBe(land + 2);
   });
 });
 
