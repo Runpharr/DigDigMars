@@ -8,6 +8,8 @@ import { ensureRigTexture } from '../entities/rigTexture';
 import { REG } from '../events';
 import type { Profile } from '../systems/profile';
 import { randomSeed } from '../systems/rng';
+import { checkMilestones } from '../systems/milestones';
+import { refreshMissions } from '../systems/missions';
 import { loadProfile } from '../systems/save';
 import { loadSettings } from '../systems/settings';
 import { sfx } from '../audio/sfx';
@@ -23,6 +25,8 @@ export class PreloadScene extends Phaser.Scene {
 
   create() {
     const profile = loadProfile(window.localStorage, randomSeed());
+    refreshMissions(profile, new Date());
+    checkMilestones(profile); // saves from before Milestones get credit for what they've already done
     this.registry.set(REG.profile, profile);
     this.registry.set(REG.stick, { x: 0, y: 0 });
     sfx.setMode(loadSettings(window.localStorage).sound);

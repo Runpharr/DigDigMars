@@ -14,6 +14,7 @@ export const EVENTS = {
   arrivedSurface: 'arrived-surface', // (moment: BossMoment) the CyberRig just came back up, and the Boss has landed
   upgraded: 'upgraded', // an Upgrade was bought, so the CyberRig's look changes
   fireBore: 'fire-bore', // the Astronaut fired the Escape Bore
+  progress: 'progress', // (news: ProgressNews) a Milestone was reached or a Mission finished
 } as const;
 
 export interface Stick {

@@ -13,6 +13,8 @@ const moments: BossMoment[] = [
   { kind: 'sold', earned: 410 },
   { kind: 'upgraded', name: 'Drill Speed' },
   { kind: 'boreBought' },
+  { kind: 'newMissions' },
+  { kind: 'missionClaimed', reward: 120 },
 ];
 
 describe('bossLine', () => {

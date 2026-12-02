@@ -11,7 +11,9 @@ export type BossMoment =
   | { kind: 'bored'; haul: number } // an Escape Bore brought the CyberRig home
   | { kind: 'sold'; earned: number }
   | { kind: 'upgraded'; name: string }
-  | { kind: 'boreBought' };
+  | { kind: 'boreBought' }
+  | { kind: 'newMissions' } // a new day's (or week's) Missions are on the board
+  | { kind: 'missionClaimed'; reward: number };
 
 const pick = (lines: string[], roll: number) => lines[Math.min(lines.length - 1, Math.floor(roll * lines.length))];
 
@@ -63,5 +65,15 @@ export function bossLine(m: BossMoment, roll: number): string {
       return `${m.name} upgraded! Go deeper. Deeper means more hype.`;
     case 'boreBought':
       return 'One Escape Bore. Tap BORE twice underground. Results not guaranteed.';
+    case 'newMissions':
+      return pick([
+        'Fresh jobs on the board! Check GOALS. Synergy!',
+        'New Missions are up in GOALS. Do them and I pay. Allegedly.',
+      ], roll);
+    case 'missionClaimed':
+      return pick([
+        `Mission complete! Here's ${m.reward} HC. Don't spend it all on Fuel.`,
+        `${m.reward} HC for a job well done. I'll expense it.`,
+      ], roll);
   }
 }

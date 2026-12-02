@@ -127,5 +127,5 @@ A daily or weekly task the Boss hands out, with a reward.
 _Avoid_: Quota, quest, task, challenge
 
 **Milestone**:
-A depth or achievement goal that unlocks a feature, a Drill Site, or a Planet when reached.
+A depth or achievement goal that pays HypeCoin once when reached, and may unlock a feature, a Drill Site, or a Planet.
 _Avoid_: Achievement, level-up, checkpoint

@@ -19,6 +19,8 @@ import {
   burnFuel, cargoWeight, damageHull, drillFuel, drillTimeMs, emergencyRecall, impactDamage,
   needsRecall, thrustAccel, thrustFuel, tryAddGem,
 } from '../systems/run';
+import type { MissionEvent } from '../systems/missions';
+import { hasNews, trackProgress } from '../systems/progress';
 import { saveProfile } from '../systems/save';
 import { cellAt, gemIndex, generateChunk, layerAt, layerIndexAt } from '../systems/terrain';
 
@@ -53,6 +55,7 @@ export class GameScene extends Phaser.Scene {
   private bossHere = true; // the rocket is parked at the Surface
   private runStartDeepest = 0;
   private boreHome = false; // this arrival came from an Escape Bore
+  private trackedDepth = 0; // deepest point this Run already counted towards Missions
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
   private dug = new Set<number>();
@@ -273,6 +276,10 @@ export class GameScene extends Phaser.Scene {
     if (depth > this.profile.deepest) this.profile.deepest = depth;
     this.darkness.setAlpha(darknessAt(depth));
     sfx.setDepth(depth);
+    if (underground && depth > this.trackedDepth) {
+      this.trackedDepth = depth;
+      this.track({ type: 'depth', depth });
+    }
     this.ensureChunks(Math.max(0, row - SKY_ROWS));
 
     if (underground) {
@@ -296,6 +303,8 @@ export class GameScene extends Phaser.Scene {
       this.lowFuelWarned = false;
       this.persist();
       const haul = cargoValue(this.profile.cargo);
+      this.trackedDepth = 0;
+      if (haul > 0) this.track({ type: 'haul', value: haul });
       const record = this.profile.deepest > this.runStartDeepest && this.profile.deepest >= RECORD_MIN_DEPTH ? this.profile.deepest : null;
       const moment: BossMoment = this.boreHome ? { kind: 'bored', haul } : { kind: 'returned', haul, record };
       this.boreHome = false;
@@ -391,6 +400,7 @@ export class GameScene extends Phaser.Scene {
       if (tryAddGem(this.profile, gem.id, stats)) {
         this.toast(`+ ${gem.name}`, '#' + gem.color.toString(16).padStart(6, '0'));
         sfx.gem(gemTile.index - TILE.firstGem);
+        this.track({ type: 'gem', gem: gem.id });
       } else {
         this.toast('Cargo full! Gem lost.', '#ff8080');
         sfx.cargoFull();
@@ -410,6 +420,7 @@ export class GameScene extends Phaser.Scene {
     this.refreshBack(tc, depth + 1);
 
     sfx.drillStop();
+    this.track({ type: 'drill' });
     this.dust.emitting = false;
     this.rig.setAngle(0);
     const body = this.rig.body as Phaser.Physics.Arcade.Body;
@@ -447,6 +458,7 @@ export class GameScene extends Phaser.Scene {
       this.wasOnGround = true;
       this.cameFromBelow = false;
       this.lowFuelWarned = false;
+      this.trackedDepth = 0;
       this.cameras.main.fadeIn(450, 0, 0, 0);
       this.busy = false;
       this.toast(`${why} Emergency Recall`, '#ff8080');
@@ -728,6 +740,12 @@ export class GameScene extends Phaser.Scene {
     this.add
       .text(w / 2, baseY - 92, 'DEPOT', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '22px', color: '#3a1408' })
       .setOrigin(0.5);
+  }
+
+  /** Count something towards Missions and Milestones; the UI announces anything new. */
+  private track(e: MissionEvent) {
+    const news = trackProgress(this.profile, e);
+    if (hasNews(news)) this.game.events.emit(EVENTS.progress, news);
   }
 
   private toast(message: string, color = '#ffffff') {

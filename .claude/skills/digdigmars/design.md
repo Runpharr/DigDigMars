@@ -68,6 +68,13 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 - **Music:** a slow, spacey loop in A minor pentatonic (the same key as the Gem chimes): a soft pad, a bass note and sparse random plucks. It gets more muffled the deeper you dig.
 - **Sound button** on the HUD (top-right): ♪ ON (music and effects) → SFX (effects only) → MUTE. Remembered in `digdigmars.settings`, separate from the save.
 
+## Milestones and Missions (2026-12-02)
+
+- **Goals screen:** a purple GOALS button beside DIG! on the Depot panel opens it. It says "GOALS / N ready!" when Mission rewards are waiting.
+- **Milestones** (16, in `src/systems/milestones.ts`) are permanent and pay HypeCoin once, the moment they're reached, anywhere: depths (25, 60, 100, 110, 180, 300, 500, 1000 m), Gems dug up (first, 100), first Magma Ruby and Core Diamond, and Lifetime Mined (1k, 10k, 50k, 250k HC). Century (100 m) is the Escape Bore unlock. Rewards run 25–4000 HC. Saves from before this get paid for Milestones they'd already reached when the game loads.
+- **Missions** (in `src/systems/missions.ts`) come from the Boss: 3 daily (new at local midnight) and 1 weekly (new every Monday, about 4× bigger). Kinds: dig up N Gems, dig up N of one Gem (only Gems from layers you've reached), reach a depth you've already been to, sell N HC of Gems, drill N tiles, bring home an N HC haul. Targets and rewards grow with your deepest dive. The same day on the same Drill Site always gives the same Missions.
+- **Claiming:** finished Missions show a green CLAIM button on the Goals screen; the Boss comments when you claim. Alerts (toast and sound) pop up the moment a Milestone is reached or a Mission is finished, even underground. The Boss announces new Missions when you open the Depot on a new day.
+
 ## World
 
 - Tile-based terrain, generated from a seed, in horizontal layers that get harder with depth.

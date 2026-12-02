@@ -1,5 +1,7 @@
 // The one place that reads and writes saved progress. Versioned, and safe against bad data.
 import { GEMS, UPGRADES } from '../config';
+import { MILESTONES } from './milestones';
+import { sanitizeBoard } from './missions';
 import { freshProfile, type Cargo, type Profile } from './profile';
 
 export const SAVE_KEY = 'digdigmars.save';
@@ -55,14 +57,21 @@ function sanitize(raw: Record<string, unknown>, newSeed: number): Profile {
     }
   }
 
-  const cargo: Cargo = {};
-  const savedCargo = raw.cargo;
-  if (isObject(savedCargo)) {
-    for (const g of GEMS) {
-      const n = savedCargo[g.id];
-      if (isInt(n) && (n as number) > 0) cargo[g.id] = n as number;
+  const gemCounts = (saved: unknown): Cargo => {
+    const out: Cargo = {};
+    if (isObject(saved)) {
+      for (const g of GEMS) {
+        const n = saved[g.id];
+        if (isInt(n) && (n as number) > 0) out[g.id] = n as number;
+      }
     }
-  }
+    return out;
+  };
+  const cargo = gemCounts(raw.cargo);
+  const known = new Set(MILESTONES.map((m) => m.id));
+  const milestones = Array.isArray(raw.milestones)
+    ? [...new Set(raw.milestones.filter((id): id is string => typeof id === 'string' && known.has(id)))]
+    : [];
 
   const dug = Array.isArray(raw.dug) ? raw.dug.filter((n): n is number => isInt(n) && n >= 0) : [];
 
@@ -77,6 +86,9 @@ function sanitize(raw: Record<string, unknown>, newSeed: number): Profile {
     dug,
     escapeBore: raw.escapeBore === true,
     lifetimeMined: num(raw.lifetimeMined, 0),
+    gemsFound: gemCounts(raw.gemsFound),
+    milestones,
+    missions: sanitizeBoard(raw.missions),
   };
 }
 

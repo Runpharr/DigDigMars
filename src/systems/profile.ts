@@ -1,5 +1,6 @@
 // Everything the game remembers about the Astronaut between Runs and visits.
 import { START_HYPECOIN, UPGRADES, type GemId, type UpgradeId } from '../config';
+import { emptyBoard, type MissionBoard } from './missions';
 
 export type Upgrades = Record<UpgradeId, number>; // level per Upgrade
 export type Cargo = Partial<Record<GemId, number>>; // count per Gem
@@ -15,6 +16,9 @@ export interface Profile {
   dug: number[]; // tiles carved out of the Shaft, as depth * WORLD_COLS + col
   escapeBore: boolean; // carrying an Escape Bore (only one at a time)
   lifetimeMined: number; // HypeCoin value of every Gem ever dug into the cargo hold
+  gemsFound: Cargo; // lifetime count of each Gem dug into the hold
+  milestones: string[]; // ids of Milestones reached
+  missions: MissionBoard; // today's and this week's Missions from the Boss
 }
 
 export function freshProfile(seed: number): Profile {
@@ -30,5 +34,8 @@ export function freshProfile(seed: number): Profile {
     dug: [],
     escapeBore: false,
     lifetimeMined: 0,
+    gemsFound: {},
+    milestones: [],
+    missions: emptyBoard(),
   };
 }

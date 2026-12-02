@@ -49,6 +49,7 @@ export function tryAddGem(profile: Profile, gem: GemId, stats: RigStats): boolea
   if (cargoWeight(profile.cargo) + gemDef(gem).weight > stats.cargoCapacity) return false;
   profile.cargo[gem] = (profile.cargo[gem] ?? 0) + 1;
   profile.lifetimeMined += gemDef(gem).value;
+  profile.gemsFound[gem] = (profile.gemsFound[gem] ?? 0) + 1;
   return true;
 }
 

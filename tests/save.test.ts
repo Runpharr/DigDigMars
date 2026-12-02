@@ -78,3 +78,31 @@ describe('save', () => {
     expect(loadProfile(broken, 3)).toEqual(freshProfile(3));
   });
 });
+
+describe('saving Milestones and Missions', () => {
+  it('round-trips them, and old saves start empty', async () => {
+    const { freshProfile } = await import('../src/systems/profile');
+    const { refreshMissions } = await import('../src/systems/missions');
+    const { loadProfile, saveProfile } = await import('../src/systems/save');
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const p = freshProfile(9);
+    p.milestones = ['depth-25', 'bogus'];
+    p.gemsFound = { dustOpal: 4 };
+    refreshMissions(p, new Date(2026, 11, 2));
+    saveProfile(storage, p);
+    const back = loadProfile(storage, 1);
+    expect(back.milestones).toEqual(['depth-25']);
+    expect(back.gemsFound).toEqual({ dustOpal: 4 });
+    expect(back.missions.daily).toHaveLength(3);
+
+    const old = JSON.parse(store.get('digdigmars.save')!);
+    delete old.profile.milestones;
+    delete old.profile.missions;
+    delete old.profile.gemsFound;
+    store.set('digdigmars.save', JSON.stringify(old));
+    const legacy = loadProfile(storage, 1);
+    expect(legacy.milestones).toEqual([]);
+    expect(legacy.missions.daily).toEqual([]);
+  });
+});

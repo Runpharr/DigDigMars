@@ -5,6 +5,7 @@ A fun mobile or browser game: drill into Mars for Gems, fly them back to the Sur
 
 ## Controls
 - **Phone:** the D-pad in the bottom-left. Press ▼ ◀ ▶ to drill that way, and ▲ to fly. Press between two arms for a diagonal (▲ + ◀ flies left). Carrying an Escape Bore? Tap BORE twice to blast 500 m up with your Gems.
+- **Goals:** GOALS on the Depot panel shows the Boss's daily and weekly Missions (claim rewards there) and your Milestones.
 - **Sound:** the ♪ button on the HUD cycles music and effects → effects only → mute.
 - **Keyboard:** arrow keys or WASD. Enter opens or closes the Depot at the Surface. B twice fires the Escape Bore.
 

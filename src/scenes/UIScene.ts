@@ -16,6 +16,9 @@ import { Button } from '../ui/Button';
 import { sfx } from '../audio/sfx';
 import { loadSettings, nextSoundMode, saveSettings, type SoundMode } from '../systems/settings';
 import { DPad } from '../ui/DPad';
+import { GoalsPanel } from '../ui/GoalsPanel';
+import { claimableCount, refreshMissions, missionText } from '../systems/missions';
+import { hasNews, trackProgress, type ProgressNews } from '../systems/progress';
 import { ensureRigTexture } from '../entities/rigTexture';
 
 const FONT = 'Arial Black, Arial, sans-serif';
@@ -42,6 +45,8 @@ export class UIScene extends Phaser.Scene {
   private boreArmedUntil = 0;
   private shop!: Phaser.GameObjects.Container;
   private digButton!: Button;
+  private goalsButton!: Button;
+  private goals!: GoalsPanel;
   private closeLockedUntil = 0;
   private shopRefresh: Array<() => void> = [];
   private toastY = 0;
@@ -78,19 +83,26 @@ export class UIScene extends Phaser.Scene {
       this.openShop(true);
       const brandNew = this.profile.lifetimeMined === 0 && (!moment || moment.kind === 'returned');
       this.say(brandNew ? { kind: 'firstHello' } : (moment ?? { kind: 'hello' }));
+      if (this.handOutMissions() && moment?.kind !== 'recalled') this.say({ kind: 'newMissions' });
     };
+    const onProgress = (news: ProgressNews) => this.announce(news);
+    this.game.events.on(EVENTS.progress, onProgress);
     this.game.events.on(EVENTS.toast, onToast);
     this.game.events.on(EVENTS.arrivedSurface, onArrived);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(EVENTS.toast, onToast);
       this.game.events.off(EVENTS.arrivedSurface, onArrived);
+      this.game.events.off(EVENTS.progress, onProgress);
     });
 
     this.input.keyboard?.on('keydown-ENTER', () => {
       if (this.shop.visible) this.closeShop();
       else if (this.registry.get(REG.atSurface)) this.openShop();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.closeShop());
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (this.goals.visible) this.goals.hide();
+      else this.closeShop();
+    });
     this.input.keyboard?.on('keydown-B', () => {
       if (this.boreButton.visible) this.tapBore();
     });
@@ -242,6 +254,7 @@ export class UIScene extends Phaser.Scene {
       after(`Sold for ${earned} HypeCoin!`);
       this.say({ kind: 'sold', earned });
       sfx.sell();
+      this.track(trackProgress(this.profile, { type: 'sell', value: earned }));
     });
     const fuel = wide(394, () => {
       const q = refuel(this.profile, rigStats(this.profile.upgrades));
@@ -282,7 +295,13 @@ export class UIScene extends Phaser.Scene {
     }, { fill: 0x8e44ad, fontSize: 28 });
     items.push(boreBuy);
 
-    const dig = new Button(this, W / 2, H - SAFE_MARGIN - 80, W - 120, 110, 'DIG!', () => this.closeShop(), {
+    // GOALS (Missions and Milestones) beside DIG!
+    this.goalsButton = new Button(this, 60 + 105, H - SAFE_MARGIN - 80, 210, 110, 'GOALS', () => this.goals.show(), {
+      fill: 0x8e44ad,
+      fontSize: 30,
+    });
+    items.push(this.goalsButton);
+    const dig = new Button(this, 290 + (W - 60 - 290) / 2, H - SAFE_MARGIN - 80, W - 60 - 290, 110, 'DIG!', () => this.closeShop(), {
       fontSize: 44,
     });
     items.push(dig);
@@ -290,9 +309,20 @@ export class UIScene extends Phaser.Scene {
 
     this.shop = this.add.container(0, 0, items).setDepth(100).setVisible(false);
 
+    this.goals = new GoalsPanel(this, () => this.profile, (reward) => {
+      sfx.sell();
+      this.toast(`Mission reward +${reward} HC`, '#ffe066');
+      this.say({ kind: 'missionClaimed', reward });
+      save();
+      this.refreshShop();
+    });
+
     this.shopRefresh = [
       () => {
         const p = this.profile;
+        const ready = claimableCount(p);
+        this.goalsButton.setText(ready > 0 ? `GOALS
+${ready} ready!` : 'GOALS');
         const stats = rigStats(p.upgrades);
         preview.setTexture(ensureRigTexture(this, p.upgrades));
         coins.setText(`${Math.floor(p.hypeCoin)} HC  ·  Deepest ${p.deepest} m  ·  Mined ${Math.floor(p.lifetimeMined)} HC`);
@@ -342,6 +372,36 @@ export class UIScene extends Phaser.Scene {
     return entries.map(([id, n]) => `${n} ${gemDef(id as GemId).name}`).join(' · ');
   }
 
+  /** New day or week? Put the Boss's new Missions on the board. Returns true if there were new ones. */
+  private handOutMissions() {
+    const fresh = refreshMissions(this.profile, new Date());
+    if (fresh) saveProfile(window.localStorage, this.profile);
+    this.refreshShop();
+    return fresh;
+  }
+
+  /** Progress from the Depot itself (selling): announce it and save. */
+  private track(news: ProgressNews) {
+    if (hasNews(news)) this.announce(news);
+    this.refreshShop();
+  }
+
+  /** Celebrate Milestones and finished Missions, wherever the Astronaut is. */
+  private announce(news: ProgressNews) {
+    for (const m of news.milestones) {
+      this.toast(`Milestone: ${m.name}! +${m.reward} HC`, '#e0b3ff');
+      if (m.unlocks) this.toast(`${m.unlocks} unlocked at the Depot!`, '#ffe066');
+      sfx.upgrade();
+    }
+    for (const m of news.missions) {
+      this.toast(`Mission done: ${missionText(m)}`, '#8fe39a');
+      sfx.gem(5);
+    }
+    if (news.missions.length) this.toast('Claim it in GOALS at the Depot', '#ffe2c4');
+    if (this.shop.visible) this.refreshShop();
+    if (this.goals.visible) this.goals.refresh();
+  }
+
   private refreshShop() {
     for (const fn of this.shopRefresh) fn();
   }
@@ -355,7 +415,10 @@ export class UIScene extends Phaser.Scene {
   private openShop(landed = false) {
     if (this.shop.visible) return;
     this.refreshShop();
-    if (!landed) this.say(this.profile.lifetimeMined === 0 ? { kind: 'firstHello' } : { kind: 'hello' });
+    if (!landed) {
+      this.say(this.profile.lifetimeMined === 0 ? { kind: 'firstHello' } : { kind: 'hello' });
+      if (this.handOutMissions()) this.say({ kind: 'newMissions' });
+    }
     if (landed) {
       this.closeLockedUntil = this.time.now + DEPOT_CLOSE_LOCK_MS;
       this.digButton.setEnabled(false);
@@ -369,6 +432,7 @@ export class UIScene extends Phaser.Scene {
 
   private closeShop() {
     if (!this.shop.visible || this.time.now < this.closeLockedUntil) return;
+    this.goals.hide();
     this.shop.setVisible(false);
     this.dpad.setVisible(true);
     this.dpad.enabled = true;
