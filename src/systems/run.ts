@@ -2,7 +2,7 @@
 import {
   BASE_DRILL_MS, BROKEN_HULL_REPAIR_BILL, CARGO_FUEL_FACTOR, CARGO_THRUST_PENALTY,
   FUEL_PER_HARDNESS, IMPACT_DAMAGE_PER_SPEED, IMPACT_SAFE_SPEED, RESCUE_FEE,
-  THRUST_ACCEL, THRUST_FUEL_PER_SEC, type GemId,
+  BASE_RISE_SPEED, THRUST_ACCEL, THRUST_FUEL_PER_SEC, type GemId,
 } from '../config';
 import { cargoCount, gemDef, type RigStats } from './economy';
 import type { Cargo, Profile } from './profile';
@@ -26,9 +26,9 @@ export function thrustFuel(dtSec: number, weight: number): number {
   return THRUST_FUEL_PER_SEC * dtSec * (1 + weight * CARGO_FUEL_FACTOR);
 }
 
-/** Upward thrust acceleration. Heavier cargo makes flying harder. */
-export function thrustAccel(weight: number): number {
-  return THRUST_ACCEL / (1 + weight * CARGO_THRUST_PENALTY);
+/** Upward thrust acceleration. Heavier cargo makes flying harder; stronger Jets (a higher top speed) push harder. */
+export function thrustAccel(weight: number, maxRise: number): number {
+  return (THRUST_ACCEL * (maxRise / BASE_RISE_SPEED)) / (1 + weight * CARGO_THRUST_PENALTY);
 }
 
 /** Hull damage from landing at this downward speed. */

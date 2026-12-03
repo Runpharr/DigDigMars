@@ -10,6 +10,7 @@ export interface RigStats {
   maxFuel: number;
   cargoCapacity: number;
   maxHull: number;
+  maxRise: number; // top climb speed, px/s
 }
 
 function upgradeDef(id: UpgradeId) {
@@ -21,7 +22,7 @@ export function rigStats(upgrades: Upgrades): RigStats {
     const def = upgradeDef(id);
     return def.levels[Math.min(upgrades[id], def.levels.length - 1)];
   };
-  return { drillSpeed: at('drill'), maxFuel: at('fuel'), cargoCapacity: at('cargo'), maxHull: at('hull') };
+  return { drillSpeed: at('drill'), maxFuel: at('fuel'), cargoCapacity: at('cargo'), maxHull: at('hull'), maxRise: at('jets') };
 }
 
 export function gemDef(id: GemId) {

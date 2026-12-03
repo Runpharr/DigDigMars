@@ -24,7 +24,7 @@ const HULL = [
 
 /** A stable texture key for a set of Upgrade levels. */
 export function rigTextureKey(u: Upgrades): string {
-  return `rig-${u.drill}${u.fuel}${u.cargo}${u.hull}`;
+  return `rig-${u.drill}${u.fuel}${u.cargo}${u.hull}${u.jets}`;
 }
 
 export function drawRig(ctx: CanvasRenderingContext2D, u: Upgrades) {
@@ -115,6 +115,41 @@ export function drawRig(ctx: CanvasRenderingContext2D, u: Upgrades) {
       ctx.fillStyle = '#ffd27a';
       ctx.fillRect(bx - w + 4, by + 8, 3, 8);
       ctx.fillRect(bx + bw + 1, by + 8, 3, 8);
+      ctx.restore();
+    }
+  }
+
+  // ---- Jet pods on the upper corners: bigger, striped, then glowing with Jets level ----
+  if (u.jets >= 1) {
+    const pw = u.jets >= 2 ? 8 : 6;
+    const ph = u.jets >= 2 ? 14 : 10;
+    const top = by - ph; // the nozzle ends just above the side tanks
+    for (const x of [bx - pw - 1, bx + bw + 1]) {
+      ctx.fillStyle = '#9aa3ad';
+      ctx.strokeStyle = hull.line;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, top, pw, ph, [pw / 2, pw / 2, 1, 1]);
+      ctx.fill();
+      ctx.stroke();
+      if (u.jets >= 3) {
+        ctx.fillStyle = '#ff7a1a';
+        ctx.fillRect(x + 1, top + ph * 0.35, pw - 2, 3);
+      }
+      // the nozzle, flaring out at the bottom
+      ctx.save();
+      if (u.jets >= 4) {
+        ctx.shadowColor = '#39c6ff';
+        ctx.shadowBlur = 8;
+      }
+      ctx.fillStyle = u.jets >= 4 ? '#39c6ff' : '#3a3f45';
+      ctx.beginPath();
+      ctx.moveTo(x + 1, top + ph);
+      ctx.lineTo(x + pw - 1, top + ph);
+      ctx.lineTo(x + pw + 1, top + ph + 4);
+      ctx.lineTo(x - 1, top + ph + 4);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
   }

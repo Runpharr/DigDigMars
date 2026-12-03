@@ -91,4 +91,13 @@ describe('economy', () => {
     expect(p.fuel).toBe(before.maxFuel + (after.maxFuel - before.maxFuel));
     expect(p.hull).toBe(after.maxHull);
   });
+
+  it('sells Jets, which raise the climb speed', () => {
+    const p = freshProfile(1);
+    p.hypeCoin = 1e6;
+    const before = rigStats(p.upgrades).maxRise;
+    expect(buyUpgrade(p, 'jets')).toBe(true);
+    expect(p.upgrades.jets).toBe(1);
+    expect(rigStats(p.upgrades).maxRise).toBeGreaterThan(before);
+  });
 });

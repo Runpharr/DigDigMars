@@ -44,9 +44,9 @@ export const RIG_SIZE = 52; // fits through a one-tile Shaft
 export const GRAVITY = 900;
 export const MOVE_SPEED = 230;
 export const AIR_CONTROL = 0.85;
-export const THRUST_ACCEL = 1750; // must beat GRAVITY with an empty cargo hold
+export const THRUST_ACCEL = 1750; // at the base climb speed; must beat GRAVITY with an empty cargo hold
+export const BASE_RISE_SPEED = 380; // Jets level 0; thrust grows in step with the climb speed
 export const CARGO_THRUST_PENALTY = 0.012; // thrust is divided by (1 + weight * this)
-export const MAX_RISE_SPEED = 380;
 export const MAX_FALL_SPEED = 900;
 export const SIDE_DRILL_DELAY_MS = 140; // push against a wall this long to start drilling it
 export const CAMERA_LEAD = 120; // px the camera looks below the CyberRig, so more ground below is in view
@@ -134,7 +134,7 @@ export const GEMS: GemDef[] = [
 ];
 
 // ---- Upgrades ----
-export type UpgradeId = 'drill' | 'fuel' | 'cargo' | 'hull';
+export type UpgradeId = 'drill' | 'fuel' | 'cargo' | 'hull' | 'jets';
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -149,4 +149,5 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'fuel', name: 'Fuel Tank', levels: [100, 150, 220, 320, 460], prices: [120, 400, 1100, 2800], unit: '' },
   { id: 'cargo', name: 'Cargo Hold', levels: [10, 16, 25, 38, 55], prices: [150, 450, 1200, 3000], unit: '' },
   { id: 'hull', name: 'Hull', levels: [100, 150, 220, 320, 450], prices: [120, 400, 1100, 2800], unit: '' },
+  { id: 'jets', name: 'Jets', levels: [380, 460, 560, 680, 820], prices: [150, 450, 1200, 3000], unit: 'px/s' }, // top climb speed
 ];

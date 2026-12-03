@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, GAME_HEIGHT, GAME_WIDTH, SAFE_MARGIN, UPGRADES, type GemId, type UpgradeId,
+  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, GAME_HEIGHT, GAME_WIDTH, SAFE_MARGIN, TILE_SIZE, UPGRADES, type GemId, type UpgradeId,
 } from '../config';
 import { EVENTS, REG } from '../events';
 import {
@@ -250,6 +250,10 @@ export class UIScene extends Phaser.Scene {
       return b;
     };
     const half = (W - 120 - 16) / 2;
+    // Upgrade rows, then the Escape Bore, packed above GOALS and DIG!
+    const ROW_TOP = 600;
+    const ROW_STEP = 90;
+    const ROW_BUTTON_H = 88;
 
     const sell = wide(306, () => {
       const earned = sellAll(this.profile);
@@ -275,12 +279,12 @@ export class UIScene extends Phaser.Scene {
       sfx.pump();
     }, W / 2, W - 120, 26, 0x2f6fa8);
 
-    text(W / 2, 548, 28).setText('UPGRADES');
+    text(W / 2, 540, 28).setText('UPGRADES');
     const upgradeRows = UPGRADES.map((def, i) => {
-      const y = 625 + i * 95;
+      const y = ROW_TOP + i * ROW_STEP;
       const name = text(70, y - 16, 28, '#ffffff', 0);
       const detail = text(70, y + 20, 22, '#ffd0a8', 0);
-      const buy = new Button(this, W - 190, y, 240, 92, '', () => {
+      const buy = new Button(this, W - 190, y, 240, ROW_BUTTON_H, '', () => {
         if (buyUpgrade(this.profile, def.id)) {
           this.game.events.emit(EVENTS.upgraded);
           after(`${def.name} upgraded!`);
@@ -293,10 +297,10 @@ export class UIScene extends Phaser.Scene {
     });
 
     // The Escape Bore: a one-use item, not an Upgrade
-    const boreY = 625 + UPGRADES.length * 95;
+    const boreY = ROW_TOP + UPGRADES.length * ROW_STEP;
     const boreName = text(70, boreY - 16, 28, '#e0b3ff', 0);
     const boreDetail = text(70, boreY + 20, 22, '#ffd0a8', 0);
-    const boreBuy = new Button(this, W - 190, boreY, 240, 92, '', () => {
+    const boreBuy = new Button(this, W - 190, boreY, 240, ROW_BUTTON_H, '', () => {
       if (buyEscapeBore(this.profile)) {
         after('Escape Bore loaded!');
         this.say({ kind: 'boreBought' });
@@ -378,7 +382,7 @@ ${ready} ready!` : 'GOALS');
   }
 
   private formatStat(id: UpgradeId, value: number) {
-    return id === 'drill' ? `${value}x speed` : id === 'fuel' ? `${value} Fuel` : id === 'cargo' ? `${value} cargo` : `${value} Hull`;
+    return id === 'drill' ? `${value}x speed` : id === 'jets' ? `${(value / TILE_SIZE).toFixed(1)} m/s` : id === 'fuel' ? `${value} Fuel` : id === 'cargo' ? `${value} cargo` : `${value} Hull`;
   }
 
   private describeCargo() {

@@ -27,7 +27,7 @@ export function freshProfile(seed: number): Profile {
   const start = (id: UpgradeId) => UPGRADES.find((u) => u.id === id)!.levels[0];
   return {
     hypeCoin: START_HYPECOIN,
-    upgrades: { drill: 0, fuel: 0, cargo: 0, hull: 0 },
+    upgrades: { drill: 0, fuel: 0, cargo: 0, hull: 0, jets: 0 },
     deepest: 0,
     seed,
     fuel: start('fuel'),

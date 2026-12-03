@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import {
   AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, CHUNK_ROWS, FLOOD_BUOYANCY, FLOOD_FUEL_FACTOR, FLOOD_MAX_FALL, FLOOD_MAX_RISE,
   FLOOD_MOVE_FACTOR, FLOOD_THRUST_FACTOR, GAME_HEIGHT, GAME_WIDTH, GEMS, GRAVITY, IMPACT_SAFE_SPEED, LAYERS,
-  MAX_DEPTH, MAX_FALL_SPEED, MAX_RISE_SPEED, MOVE_SPEED, PAD_COLS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
+  MAX_DEPTH, MAX_FALL_SPEED, MOVE_SPEED, PAD_COLS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
   SPAWN_COL, TILE_SIZE, WORLD_COLS,
 } from '../config';
 import { BOSS_FIGURE_H, ROCKET_H } from '../art/bossArt';
@@ -252,12 +252,12 @@ export class GameScene extends Phaser.Scene {
     // Thrust (D-pad up)
     const thrusting = input.y < -0.3 && this.profile.fuel > 0;
     if (thrusting) {
-      body.setAccelerationY(-thrustAccel(weight) * (wet ? FLOOD_THRUST_FACTOR : 1) * Math.min(1, -input.y * 1.25));
+      body.setAccelerationY(-thrustAccel(weight, stats.maxRise) * (wet ? FLOOD_THRUST_FACTOR : 1) * Math.min(1, -input.y * 1.25));
       burnFuel(this.profile, thrustFuel(dt, weight) * (wet ? FLOOD_FUEL_FACTOR : 1));
     } else {
       body.setAccelerationY(0);
     }
-    const maxRise = wet ? FLOOD_MAX_RISE : MAX_RISE_SPEED;
+    const maxRise = wet ? FLOOD_MAX_RISE : stats.maxRise;
     if (body.velocity.y < -maxRise) body.setVelocityY(-maxRise);
     if (wet && body.velocity.y > FLOOD_MAX_FALL) body.setVelocityY(FLOOD_MAX_FALL); // sinks gently
     this.flame.emitting = thrusting;

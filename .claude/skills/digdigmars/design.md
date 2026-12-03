@@ -7,7 +7,7 @@
 1. Dig down through Martian rock with a drill.
 2. Collect ore and artifacts, while managing fuel/energy and cargo space.
 3. Return to the surface base to sell ore and refuel.
-4. Buy upgrades (drill speed, fuel tank, cargo, hull) so you can dig deeper.
+4. Buy upgrades (drill speed, fuel tank, cargo, hull, jets) so you can dig deeper.
 5. Repeat, reaching harder layers that hold more valuable finds.
 
 ## Decisions (2026-12-01)
@@ -41,6 +41,7 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
   - Fuel Tank: red side tanks, 1 small pair → bigger pair → a second pair below → glowing gauges.
   - Cargo Hold: the hopper on top gets wider and taller, with a yellow rim and Gem glints in bigger holds.
   - Hull: white → riveted grey → orange armour → titanium with blue trim → black and gold.
+  - Jets: thruster pods on the upper corners, small → bigger → orange-striped → glowing blue nozzles.
   - The Depot panel shows your current CyberRig, so you see the change the moment you buy.
 - **Surface:** distant hills, a pale sun and two moons in the sky.
 
@@ -109,6 +110,7 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 | RESCUE_FEE / BROKEN_HULL_REPAIR_BILL | 60 / 120 | Emergency Recall |
 | Gem values | 15, 35, 80, 180, 400, 1000 | weights 1, 1, 2, 2, 3, 3 |
 | First Upgrade prices | 120–150 | about 1–2 full cargo holds |
+| Jets (top climb speed) | 380, 460, 560, 680, 820 px/s | thrust scales with it (THRUST_ACCEL at BASE_RISE_SPEED 380); Fuel per second is unchanged, so faster climbs cost less Fuel per metre. Floods still cap the climb at FLOOD_MAX_RISE. |
 | WATER_START_DEPTH / WATER_THRESHOLD | 30 m / 0.88 | about 3% of tiles below 30 m are Water Pocket |
 | WATER_POCKET_MAX / RIM_GEM_CHANCE | 40 / 0.3 | |
 | FLOOD_MOVE_FACTOR / FLOOD_FUEL_FACTOR | 0.55 / 1.75 | |

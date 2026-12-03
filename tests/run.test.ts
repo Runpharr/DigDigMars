@@ -7,7 +7,7 @@ import {
   impactDamage, needsRecall, thrustAccel, thrustFuel, tryAddGem,
 } from '../src/systems/run';
 
-const stats = rigStats({ drill: 0, fuel: 0, cargo: 0, hull: 0 });
+const stats = rigStats({ drill: 0, fuel: 0, cargo: 0, hull: 0, jets: 0 });
 
 describe('run rules', () => {
   it('makes harder rock cost more Fuel and time, and a faster drill take less time', () => {
@@ -18,7 +18,14 @@ describe('run rules', () => {
 
   it('makes heavy cargo burn more Fuel and fly with less thrust', () => {
     expect(thrustFuel(1, 20)).toBeGreaterThan(thrustFuel(1, 0));
-    expect(thrustAccel(20)).toBeLessThan(thrustAccel(0));
+    expect(thrustAccel(20, stats.maxRise)).toBeLessThan(thrustAccel(0, stats.maxRise));
+  });
+
+  it('gives stronger Jets a faster climb and more thrust to reach it', () => {
+    const jets = rigStats({ drill: 0, fuel: 0, cargo: 0, hull: 0, jets: 2 });
+    expect(jets.maxRise).toBeGreaterThan(stats.maxRise);
+    expect(thrustAccel(0, jets.maxRise)).toBeGreaterThan(thrustAccel(0, stats.maxRise));
+    expect(thrustAccel(0, jets.maxRise) / jets.maxRise).toBeCloseTo(thrustAccel(0, stats.maxRise) / stats.maxRise);
   });
 
   it('only damages the Hull on hard landings', () => {
