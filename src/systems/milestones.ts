@@ -34,6 +34,7 @@ export const MILESTONES: MilestoneDef[] = [
   depth('depth-500', 'Half a Kilometre', 500, 1000),
   depth('depth-1000', 'Kilometre Club', 1000, 2500),
   { id: 'pocket-1', name: 'Making a Splash', goal: 'Drill into a Water Pocket', reward: 75, progress: (p) => [p.pocketsBurst, 1] },
+  { id: 'quake-1', name: 'Aftershock', goal: 'Live through an Earthquake', reward: 100, progress: (p) => [p.quakes, 1] },
   { id: 'gems-100', name: 'Rock Hound', goal: 'Dig up 100 Gems', reward: 150, progress: (p) => [totalGems(p), 100] },
   found('gem-ruby', 'Hot Rocks', 'magmaRuby', 'Magma Ruby', 200),
   found('gem-diamond', 'Diamond Hands', 'coreDiamond', 'Core Diamond', 500),

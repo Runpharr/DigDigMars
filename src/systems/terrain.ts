@@ -20,6 +20,7 @@ const BOULDER_SALT = 0xb0b1de5;
 const CLUMP_SALT = 0xc1a3b5;
 const WATER_SALT = 0x3a7e5;
 const RIM_SALT = 0x51de;
+const RUBBLE_SALT = 0x7ab61e;
 
 /** Which layer a depth (0 = the Surface row) belongs to. The last layer goes on forever. */
 export function layerIndexAt(depth: number): number {
@@ -94,16 +95,25 @@ export function cellAt(seed: number, col: number, depth: number): Cell {
     // Rock around a Water Pocket often holds the layer's rarest Gem.
     gem = rarestGem(layer);
   } else if (depth >= NO_GEM_DEPTH) {
-    let roll = hash3(seed ^ GEM_SALT, col, depth);
-    for (const { gem: id, chance } of LAYERS[layer].gems) {
-      if (roll < chance) {
-        gem = id;
-        break;
-      }
-      roll -= chance;
-    }
+    gem = rollGem(layer, hash3(seed ^ GEM_SALT, col, depth));
   }
   return { layer, solid: true, boulder: false, pocket: false, gem };
+}
+
+/** A tile an Earthquake filled back in. Its Gems are rolled anew after every Earthquake. */
+export function rubbleCell(seed: number, quakes: number, col: number, depth: number): Cell {
+  const layer = layerIndexAt(depth);
+  const gem = depth >= NO_GEM_DEPTH ? rollGem(layer, hash3(seed ^ RUBBLE_SALT ^ Math.imul(quakes, 0x9e3779b1), col, depth)) : null;
+  return { layer, solid: true, boulder: false, pocket: false, gem };
+}
+
+/** Which of a layer's Gems (if any) a roll in [0, 1) lands on. */
+function rollGem(layer: number, roll: number): GemId | null {
+  for (const { gem, chance } of LAYERS[layer].gems) {
+    if (roll < chance) return gem;
+    roll -= chance;
+  }
+  return null;
 }
 
 /** The most valuable Gem a layer can hold. */

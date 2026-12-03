@@ -55,7 +55,7 @@ Loose ground an Earthquake leaves in a Shaft. It is easier to drill than untouch
 _Avoid_: Fill, debris, dirt
 
 **Shaft Supports**:
-Bracing bought for a Shaft that keeps its braced section open through Earthquakes.
+Bracing bought for a Shaft, 20 m at a time from the Surface down, that keeps its braced section open through Earthquakes.
 _Avoid_: Struts, beams, reinforcement
 
 **Boulder**:

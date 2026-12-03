@@ -1,5 +1,5 @@
 // The one place that reads and writes saved progress. Versioned, and safe against bad data.
-import { GEMS, UPGRADES } from '../config';
+import { BRACE_STEP, GEMS, QUAKE_MAX_RUNS, UPGRADES } from '../config';
 import { MILESTONES } from './milestones';
 import { sanitizeBoard } from './missions';
 import { freshProfile, type Cargo, type Profile } from './profile';
@@ -76,6 +76,9 @@ function sanitize(raw: Record<string, unknown>, newSeed: number): Profile {
   const tiles = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => isInt(n) && n >= 0))] : []);
   const dug = tiles(raw.dug);
   const water = tiles(raw.water);
+  const dugSet = new Set(dug);
+  const rubble = tiles(raw.rubble).filter((k) => !dugSet.has(k));
+  const count = (v: unknown) => (isInt(v) && (v as number) > 0 ? (v as number) : 0);
 
   return {
     hypeCoin: num(raw.hypeCoin, base.hypeCoin),
@@ -87,6 +90,10 @@ function sanitize(raw: Record<string, unknown>, newSeed: number): Profile {
     cargo,
     dug,
     water,
+    rubble,
+    quakeIn: isInt(raw.quakeIn) && (raw.quakeIn as number) >= 1 ? Math.min(raw.quakeIn as number, QUAKE_MAX_RUNS) : base.quakeIn,
+    quakes: count(raw.quakes),
+    bracedTo: Math.floor(num(raw.bracedTo, 0) / BRACE_STEP) * BRACE_STEP,
     escapeBore: raw.escapeBore === true,
     lifetimeMined: num(raw.lifetimeMined, 0),
     gemsFound: gemCounts(raw.gemsFound),

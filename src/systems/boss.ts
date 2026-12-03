@@ -14,7 +14,10 @@ export type BossMoment =
   | { kind: 'boreBought' }
   | { kind: 'newMissions' } // a new day's (or week's) Missions are on the board
   | { kind: 'missionClaimed'; reward: number }
-  | { kind: 'pumped'; cost: number }; // the Depot pumped the Floods out
+  | { kind: 'pumped'; cost: number } // the Depot pumped the Floods out
+  | { kind: 'quake'; filled: number } // an Earthquake just hit; filled = tiles turned to Rubble
+  | { kind: 'quakeSoon'; runs: number } // an Earthquake comes after this many more Runs
+  | { kind: 'braced'; to: number }; // Shaft Supports now reach this many m
 
 const pick = (lines: string[], roll: number) => lines[Math.min(lines.length - 1, Math.floor(roll * lines.length))];
 
@@ -76,6 +79,18 @@ export function bossLine(m: BossMoment, roll: number): string {
         `Pumped dry for ${m.cost} HC. Water on Mars! Don't tell the press.`,
         `${m.cost} HC to pump out water. On Mars. I'd have bottled it.`,
       ], roll);
+    case 'quake':
+      if (m.filled === 0) return "Earthquake! Your Supports held. Money well spent. My money, eventually.";
+      return pick([
+        "Earthquake! Your Shaft's full of Rubble. Soft digging, fresh Gems. You're welcome.",
+        'The ground moved. Not my fault. Rubble digs easy and hides new Gems. Go!',
+      ], roll);
+    case 'quakeSoon':
+      return m.runs <= 1
+        ? 'Earthquake after your next Run! Brace your Shaft here, or dig it out again.'
+        : `Earthquake in ${m.runs} Runs. Supports are on sale. Everything's on sale.`;
+    case 'braced':
+      return `Shaft braced to ${m.to} m. Built to last. Probably.`;
     case 'missionClaimed':
       return pick([
         `Mission complete! Here's ${m.reward} HC. Don't spend it all on Fuel.`,

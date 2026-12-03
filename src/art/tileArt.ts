@@ -9,7 +9,7 @@ import { createRng } from '../systems/rng';
 
 const S = TILE_SIZE;
 export const TILESET_COLS = 16;
-export const TILESET_ROWS = 8;
+export const TILESET_ROWS = 9;
 export const ROCK_VARIANTS = 4;
 export const BOULDER_VARIANTS = 2;
 
@@ -22,15 +22,18 @@ export const TILE = {
   damp: (layer: number) => 40 + layer, // 40..44: a hidden Water Pocket, rock with a damp sheen
   water: 45, // a Flood tile
   waterTop: 46, // a Flood tile with the water's surface across its top
+  strut: 47, // Shaft Supports, drawn over a braced tunnel
   back: (layer: number, mask: number) => 48 + layer * 16 + mask, // 48..127
+  rubble: (layer: number) => 128 + layer, // 128..132: loose ground an Earthquake left
   firstGem: 34,
-  lastSolid: 33, // every index up to here collides, plus the damp tiles
+  lastSolid: 33, // every index up to here collides, plus the damp and Rubble tiles
 } as const;
 
 /** Every tile index the CyberRig collides with. */
 export const SOLID_TILES = [
   ...Array.from({ length: TILE.lastSolid + 1 }, (_, i) => i),
   ...LAYERS.map((_, layer) => TILE.damp(layer)),
+  ...LAYERS.map((_, layer) => TILE.rubble(layer)),
 ];
 
 /** Where the water's surface sits in a waterTop tile, in px from its top. */
@@ -325,6 +328,85 @@ function drawDamp(ctx: CanvasRenderingContext2D, index: number, field: RGB[], la
   }
 }
 
+/** Rubble: loose, chunky blocks of the layer's rock with dark gaps between them. */
+function drawRubble(ctx: CanvasRenderingContext2D, index: number, field: RGB[], layer: number) {
+  putField(ctx, index, (x, y) => scale(field[y * S + x], 0.32));
+  const [ox, oy] = tileOrigin(index);
+  const rng = createRng(9300 + layer);
+  const base = rgb(LAYERS[layer].color);
+  // a loose grid of tilted chunks, so the whole tile is covered with only thin gaps
+  for (let gy = 0; gy < 3; gy++) {
+    for (let gx = 0; gx < 3; gx++) {
+      const cx = ox + 11 + gx * 21 + (rng() - 0.5) * 6;
+      const cy = oy + 11 + gy * 21 + (rng() - 0.5) * 6;
+      const r = 10 + rng() * 3;
+      const sides = 5 + Math.floor(rng() * 2);
+      const turn = rng() * Math.PI;
+      const shade = 0.75 + rng() * 0.45;
+      const c = scale(mix(base, field[Math.floor(cy - oy) * S + Math.floor(cx - ox)], 0.5), shade);
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const a = turn + (i / sides) * Math.PI * 2;
+        const rr = r * (0.8 + rng() * 0.3);
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // a lit top edge
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(cx - r * 0.4, cy - r * 0.6, r * 0.7, 2);
+    }
+  }
+}
+
+/** Shaft Supports: two steel posts and a crossbeam, on a see-through tile over the tunnel. */
+function drawStrut(ctx: CanvasRenderingContext2D, index: number) {
+  const [ox, oy] = tileOrigin(index);
+  ctx.clearRect(ox, oy, S, S);
+  const beam = (x: number, y: number, w: number, h: number) => {
+    ctx.fillStyle = '#7f8891';
+    ctx.fillRect(ox + x, oy + y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    if (w < h) ctx.fillRect(ox + x + 1, oy + y, 2, h);
+    else ctx.fillRect(ox + x, oy + y + 1, w, 2);
+    ctx.strokeStyle = '#2b2f33';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ox + x + 0.75, oy + y + 0.75, w - 1.5, h - 1.5);
+  };
+  beam(2, 0, 8, S);
+  beam(S - 10, 0, 8, S);
+  beam(2, 2, S - 4, 7);
+  // hazard stripes on the crossbeam and bolts where it meets the posts
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(ox + 11, oy + 3, S - 22, 5);
+  ctx.clip();
+  for (let x = 0; x < S; x += 10) {
+    ctx.fillStyle = '#ffc400';
+    ctx.beginPath();
+    ctx.moveTo(ox + x, oy + 8);
+    ctx.lineTo(ox + x + 5, oy + 3);
+    ctx.lineTo(ox + x + 10, oy + 3);
+    ctx.lineTo(ox + x + 5, oy + 8);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = '#2b2f33';
+  for (const x of [6, S - 6]) {
+    ctx.beginPath();
+    ctx.arc(ox + x, oy + 5.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /** Flood water: opaque here, the layer that shows it is drawn see-through. `top`: has the surface. */
 function drawWater(ctx: CanvasRenderingContext2D, index: number, top: boolean) {
   const [ox, oy] = tileOrigin(index);
@@ -401,6 +483,7 @@ export function drawTileset(ctx: CanvasRenderingContext2D) {
       if (v > 0) drawPebbles(ctx, TILE.rock(layer, v), layer, v);
     }
     drawDamp(ctx, TILE.damp(layer), field, layer);
+    drawRubble(ctx, TILE.rubble(layer), field, layer);
     for (let v = 0; v < BOULDER_VARIANTS; v++) drawBoulder(ctx, TILE.boulder(layer, v), field, v);
     for (let mask = 0; mask < 16; mask++) drawBack(ctx, TILE.back(layer, mask), field, mask);
 
@@ -419,4 +502,5 @@ export function drawTileset(ctx: CanvasRenderingContext2D) {
   GEMS.forEach((_, i) => drawGem(ctx, TILE.gem(i), i));
   drawWater(ctx, TILE.water, false);
   drawWater(ctx, TILE.waterTop, true);
+  drawStrut(ctx, TILE.strut);
 }

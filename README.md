@@ -6,6 +6,7 @@ A fun mobile or browser game: drill into Mars for Gems, fly them back to the Sur
 ## Controls
 - **Phone:** the D-pad in the bottom-left. Press ▼ ◀ ▶ to drill that way, and ▲ to fly. Press between two arms for a diagonal (▲ + ◀ flies left). Carrying an Escape Bore? Tap BORE twice to blast 500 m up with your Gems.
 - **Water:** from 30 m down, damp-looking rock hides Water Pockets. Drill into one and its water floods the bottom of your Shaft. Water slows you and burns Fuel faster; the Depot's PUMP button clears it.
+- **Earthquakes:** every 6–10 Runs (the Depot counts down, and the Boss warns you), an Earthquake fills most of your Shaft with Rubble: easy digging, fresh Gems. BRACE at the Depot keeps the top of your Shaft open, 20 m at a time.
 - **Goals:** GOALS on the Depot panel shows the Boss's daily and weekly Missions (claim rewards there) and your Milestones.
 - **Sound:** the ♪ button on the HUD cycles music and effects → effects only → mute.
 - **Keyboard:** arrow keys or WASD. Enter opens or closes the Depot at the Surface. B twice fires the Escape Bore.

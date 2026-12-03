@@ -1,5 +1,5 @@
 // Everything the game remembers about the Astronaut between Runs and visits.
-import { START_HYPECOIN, UPGRADES, type GemId, type UpgradeId } from '../config';
+import { QUAKE_MAX_RUNS, START_HYPECOIN, UPGRADES, type GemId, type UpgradeId } from '../config';
 import { emptyBoard, type MissionBoard } from './missions';
 
 export type Upgrades = Record<UpgradeId, number>; // level per Upgrade
@@ -15,6 +15,10 @@ export interface Profile {
   cargo: Cargo;
   dug: number[]; // tiles carved out of the Shaft, as depth * WORLD_COLS + col
   water: number[]; // Flood tiles, keyed the same way
+  rubble: number[]; // tiles an Earthquake filled back in, keyed the same way (never also in dug)
+  quakeIn: number; // Runs until the next Earthquake; it hits when this reaches 0
+  quakes: number; // Earthquakes lived through, ever
+  bracedTo: number; // m of Shaft held open by Supports, from the Surface down (a multiple of BRACE_STEP)
   escapeBore: boolean; // carrying an Escape Bore (only one at a time)
   lifetimeMined: number; // HypeCoin value of every Gem ever dug into the cargo hold
   gemsFound: Cargo; // lifetime count of each Gem dug into the hold
@@ -35,6 +39,10 @@ export function freshProfile(seed: number): Profile {
     cargo: {},
     dug: [],
     water: [],
+    rubble: [],
+    quakeIn: QUAKE_MAX_RUNS,
+    quakes: 0,
+    bracedTo: 0,
     escapeBore: false,
     lifetimeMined: 0,
     gemsFound: {},

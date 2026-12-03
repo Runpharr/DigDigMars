@@ -39,6 +39,15 @@ export const FLOOD_THRUST_FACTOR = 0.8;
 export const FLOOD_FUEL_FACTOR = 1.75; // thrusting and drilling in a Flood burn this much more Fuel
 export const PUMP_PRICE = 3; // HypeCoin per tile of Flood pumped out at the Depot
 
+// ---- Earthquakes, Rubble and Shaft Supports ----
+export const QUAKE_MIN_RUNS = 6; // an Earthquake comes this many Runs after the last at the soonest
+export const QUAKE_MAX_RUNS = 10; // and at the latest (also the first countdown)
+export const QUAKE_WARN_RUNS = 2; // the Boss warns from this many Runs ahead
+export const QUAKE_FILL_CHANCE = 0.85; // each dug tile below the Supports turns to Rubble this often
+export const RUBBLE_HARDNESS = 0.5; // share of the layer's hardness (drill time and Fuel)
+export const BRACE_STEP = 20; // m of Shaft braced per purchase, from the Surface down
+export const BRACE_PRICE = 100; // HypeCoin for the first section; section k costs this * (k + 1)
+
 // ---- CyberRig movement ----
 export const RIG_SIZE = 52; // fits through a one-tile Shaft
 export const GRAVITY = 900;

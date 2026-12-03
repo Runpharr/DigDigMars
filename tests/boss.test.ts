@@ -16,6 +16,11 @@ const moments: BossMoment[] = [
   { kind: 'newMissions' },
   { kind: 'missionClaimed', reward: 120 },
   { kind: 'pumped', cost: 45 },
+  { kind: 'quake', filled: 120 },
+  { kind: 'quake', filled: 0 },
+  { kind: 'quakeSoon', runs: 2 },
+  { kind: 'quakeSoon', runs: 1 },
+  { kind: 'braced', to: 1000 },
 ];
 
 describe('bossLine', () => {

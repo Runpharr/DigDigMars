@@ -16,6 +16,7 @@ export const EVENTS = {
   fireBore: 'fire-bore', // the Astronaut fired the Escape Bore
   progress: 'progress', // (news: ProgressNews) a Milestone was reached or a Mission finished
   pumped: 'pumped', // the Depot pumped every Flood dry
+  braced: 'braced', // Shaft Supports were bought
 } as const;
 
 export interface Stick {

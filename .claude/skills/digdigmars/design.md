@@ -72,7 +72,7 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 ## Milestones and Missions (2026-12-02)
 
 - **Goals screen:** a purple GOALS button beside DIG! on the Depot panel opens it. It says "GOALS / N ready!" when Mission rewards are waiting.
-- **Milestones** (17, in `src/systems/milestones.ts`) are permanent and pay HypeCoin once, the moment they're reached, anywhere: depths (25, 60, 100, 110, 180, 300, 500, 1000 m), Gems dug up (first, 100), first Water Pocket burst, first Magma Ruby and Core Diamond, and Lifetime Mined (1k, 10k, 50k, 250k HC). Century (100 m) is the Escape Bore unlock. Rewards run 25–4000 HC. Saves from before this get paid for Milestones they'd already reached when the game loads.
+- **Milestones** (18, in `src/systems/milestones.ts`) are permanent and pay HypeCoin once, the moment they're reached, anywhere: depths (25, 60, 100, 110, 180, 300, 500, 1000 m), Gems dug up (first, 100), first Water Pocket burst, first Earthquake, first Magma Ruby and Core Diamond, and Lifetime Mined (1k, 10k, 50k, 250k HC). Century (100 m) is the Escape Bore unlock. Rewards run 25–4000 HC. Saves from before this get paid for Milestones they'd already reached when the game loads.
 - **Missions** (in `src/systems/missions.ts`) come from the Boss: 3 daily (new at local midnight) and 1 weekly (new every Monday, about 4× bigger). Kinds: dig up N Gems, dig up N of one Gem (only Gems from layers you've reached), reach a depth you've already been to, sell N HC of Gems, drill N tiles, bring home an N HC haul. Targets and rewards grow with your deepest dive. The same day on the same Drill Site always gives the same Missions.
 - **Claiming:** finished Missions show a green CLAIM button on the Goals screen; the Boss comments when you claim. Alerts (toast and sound) pop up the moment a Milestone is reached or a Mission is finished, even underground. The Boss announces new Missions when you open the Depot on a new day.
 
@@ -83,7 +83,15 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 - **Where water goes** (in `src/systems/flood.ts`): whole tiles. From where it starts, water reaches every open tile it can get to without climbing and fills the deepest first; each filled tile lets it climb one step. So it fills the lowest part of the Shaft, spreads across floors, runs down side tunnels into deeper holes, and spills from one basin into the next. Drilling into the top of a pocket leaves it full; drilling in at its bottom drains it into your Shaft. Drilling away a Flood's floor or wall lets it flow again. Water that would reach the sky is lost.
 - **In a Flood** the CyberRig moves at 55% sideways, rises at most 230 (dry: 380), sinks at most 170 (so no hard landings), has 60% of gravity held up, and thrusting and drilling burn 1.75× Fuel. Bubbles and splash sounds mark going in and out.
 - **Floods stay** in the save until pumped. The Depot's blue PUMP button clears every Flood for 3 HC per tile (all or nothing). Fuel and Repair now share one row to make room.
-- No Earthquakes yet, so pumping is the only way to clear a Flood.
+- An Earthquake also clears every Flood below the Shaft Supports.
+
+## Earthquakes, Rubble and Shaft Supports (2026-12-03, spec in docs/superpowers/specs/2026-12-02-earthquakes-design.md)
+
+- **Countdown** (in `src/systems/quake.ts`): counted in Runs, not real time. A Run ends every time the CyberRig reaches the Surface (landing, Escape Bore home, or Emergency Recall). The first Earthquake comes after 10 Runs, then every 6–10 Runs (random). From 2 Runs ahead, a toast and the Boss warn on landing (unless the Boss is bragging about a depth record), and the Depot always shows "Earthquake in N Runs" beside UPGRADES.
+- **The Earthquake** hits as you arrive at the Surface: a long shake, a rumble, toasts, and a Boss line. Each dug tile below the Supports becomes Rubble 85% of the time; the rest stay open. Every Flood below the Supports is removed; Floods inside the braced section stay. Natural caves never fill.
+- **Rubble** looks like loose chunky blocks of the layer's rock. It is solid, half the layer's hardness (half the drill time and Fuel), and holds Gems from the layer's normal table, rolled anew after every Earthquake. A burst Water Pocket that turns to Rubble never bursts again.
+- **Shaft Supports:** the Depot's BRACE button (beside PUMP) braces the next 20 m from the Surface down: 0–20 m costs 100 HC, 20–40 m 200, 40–60 m 300, and so on. A section can only be bought once you've been below its top. Every dug tile above the braced depth survives Earthquakes and shows steel struts with hazard stripes.
+- **Aftershock** (+100 HC) is a new Milestone for living through your first Earthquake (18 Milestones now).
 
 ## World
 
@@ -116,3 +124,6 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 | FLOOD_MOVE_FACTOR / FLOOD_FUEL_FACTOR | 0.55 / 1.75 | |
 | FLOOD_MAX_FALL / FLOOD_MAX_RISE / FLOOD_BUOYANCY | 170 / 230 / 0.6 | |
 | PUMP_PRICE | 3 | HypeCoin per Flood tile |
+| QUAKE_MIN_RUNS / QUAKE_MAX_RUNS / QUAKE_WARN_RUNS | 6 / 10 / 2 | Runs between Earthquakes; the first is after 10 |
+| QUAKE_FILL_CHANCE / RUBBLE_HARDNESS | 0.85 / 0.5 | |
+| BRACE_STEP / BRACE_PRICE | 20 m / 100 | section k costs BRACE_PRICE × (k + 1) |

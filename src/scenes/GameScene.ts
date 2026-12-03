@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import {
   AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, CHUNK_ROWS, FLOOD_BUOYANCY, FLOOD_FUEL_FACTOR, FLOOD_MAX_FALL, FLOOD_MAX_RISE,
   FLOOD_MOVE_FACTOR, FLOOD_THRUST_FACTOR, GAME_HEIGHT, GAME_WIDTH, GEMS, GRAVITY, IMPACT_SAFE_SPEED, LAYERS,
-  MAX_DEPTH, MAX_FALL_SPEED, MOVE_SPEED, PAD_COLS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
+  MAX_DEPTH, MAX_FALL_SPEED, MOVE_SPEED, PAD_COLS, RUBBLE_HARDNESS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
   SPAWN_COL, TILE_SIZE, WORLD_COLS,
 } from '../config';
 import { BOSS_FIGURE_H, ROCKET_H } from '../art/bossArt';
@@ -16,6 +16,7 @@ import { cargoValue, rigStats } from '../systems/economy';
 import { planEscapeBore, type Spot } from '../systems/escapeBore';
 import { releaseWater, tileKey } from '../systems/flood';
 import type { Profile } from '../systems/profile';
+import { endRun } from '../systems/quake';
 import { hash3 } from '../systems/rng';
 import {
   burnFuel, cargoWeight, damageHull, drillFuel, drillTimeMs, emergencyRecall, impactDamage,
@@ -24,7 +25,7 @@ import {
 import type { MissionEvent } from '../systems/missions';
 import { hasNews, trackProgress } from '../systems/progress';
 import { saveProfile } from '../systems/save';
-import { cellAt, gemIndex, generateChunk, isPocket, layerAt, layerIndexAt } from '../systems/terrain';
+import { cellAt, gemIndex, generateChunk, isPocket, layerAt, layerIndexAt, rubbleCell, type Cell } from '../systems/terrain';
 
 const T = TILE_SIZE;
 const ROCKET_X = 12 * T + T / 2; // the Boss parks on the Surface, across from the Depot
@@ -47,6 +48,8 @@ export class GameScene extends Phaser.Scene {
   private ground!: Phaser.Tilemaps.TilemapLayer;
   private gems!: Phaser.Tilemaps.TilemapLayer;
   private waterLayer!: Phaser.Tilemaps.TilemapLayer;
+  private braces!: Phaser.Tilemaps.TilemapLayer; // Shaft Supports over braced tunnels
+  private rubble = new Set<number>(); // tiles an Earthquake filled back in
   private bubbles!: Phaser.GameObjects.Particles.ParticleEmitter;
   private collider!: Phaser.Physics.Arcade.Collider;
   private flame!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -97,6 +100,7 @@ export class GameScene extends Phaser.Scene {
     this.profile = this.registry.get(REG.profile) as Profile;
     this.dug = new Set(this.profile.dug);
     this.wet = new Set(this.profile.water);
+    this.rubble = new Set(this.profile.rubble);
     this.inWater = false;
     this.filledChunks.clear();
     this.busy = false;
@@ -114,6 +118,7 @@ export class GameScene extends Phaser.Scene {
     const map = this.make.tilemap({ tileWidth: T, tileHeight: T, width: WORLD_COLS, height: SKY_ROWS + MAX_DEPTH });
     const tiles = map.addTilesetImage('tiles', 'tiles', T, T, 0, 0)!;
     this.back = map.createBlankLayer('back', tiles)!;
+    this.braces = map.createBlankLayer('braces', tiles)!;
     this.ground = map.createBlankLayer('ground', tiles)!;
     this.gems = map.createBlankLayer('gems', tiles)!;
     this.waterLayer = map.createBlankLayer('water', tiles)!.setDepth(6).setAlpha(0.6); // in front of the CyberRig
@@ -188,13 +193,16 @@ export class GameScene extends Phaser.Scene {
     const onUpgraded = () => applyRigLook(this.rig, this.profile.upgrades);
     const onFireBore = () => this.fireEscapeBore();
     const onPumped = () => this.pumpedOut();
+    const onBraced = () => this.refreshBraces();
     this.game.events.on(EVENTS.upgraded, onUpgraded);
     this.game.events.on(EVENTS.fireBore, onFireBore);
     this.game.events.on(EVENTS.pumped, onPumped);
+    this.game.events.on(EVENTS.braced, onBraced);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(EVENTS.upgraded, onUpgraded);
       this.game.events.off(EVENTS.fireBore, onFireBore);
       this.game.events.off(EVENTS.pumped, onPumped);
+      this.game.events.off(EVENTS.braced, onBraced);
     });
 
     const cam = this.cameras.main;
@@ -330,13 +338,16 @@ export class GameScene extends Phaser.Scene {
     if (atSurface && this.cameFromBelow) {
       this.cameFromBelow = false;
       this.lowFuelWarned = false;
-      this.persist();
       const haul = cargoValue(this.profile.cargo);
       this.trackedDepth = 0;
       if (haul > 0) this.track({ type: 'haul', value: haul });
       const record = this.profile.deepest > this.runStartDeepest && this.profile.deepest >= RECORD_MIN_DEPTH ? this.profile.deepest : null;
-      const moment: BossMoment = this.boreHome ? { kind: 'bored', haul } : { kind: 'returned', haul, record };
+      let moment: BossMoment = this.boreHome ? { kind: 'bored', haul } : { kind: 'returned', haul, record };
       this.boreHome = false;
+      // The Run is over: the Earthquake countdown ticks. A quake (or, failing a record, a warning) is the news.
+      const quake = this.runEnded();
+      if (quake?.kind === 'quake' || (quake && moment.kind === 'returned' && moment.record === null)) moment = quake;
+      this.persist();
       this.bossLands(moment);
     }
   }
@@ -371,7 +382,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const stats = rigStats(this.profile.upgrades);
-    const hardness = layerAt(depth).hardness;
+    const hardness = layerAt(depth).hardness * (this.rubble.has(tileKey(tc, depth)) ? RUBBLE_HARDNESS : 1);
     const body = this.rig.body as Phaser.Physics.Arcade.Body;
 
     this.busy = true;
@@ -484,9 +495,11 @@ export class GameScene extends Phaser.Scene {
       this.toast(`Lost ${result.gemsLost} Gems · Fee ${result.rescueFee}${bills}`, '#ffcc66');
       this.registry.set(REG.atSurface, true);
       this.registry.set(REG.depth, 0);
+      const quake = this.runEnded();
       this.persist();
       this.bossParked(); // the fade hid the landing: he's already there
-      this.game.events.emit(EVENTS.arrivedSurface, { kind: 'recalled', charged: result.charged } satisfies BossMoment);
+      const recalled: BossMoment = { kind: 'recalled', charged: result.charged };
+      this.game.events.emit(EVENTS.arrivedSurface, quake?.kind === 'quake' ? quake : recalled);
     });
   }
 
@@ -564,19 +577,23 @@ export class GameScene extends Phaser.Scene {
     const change = releaseWater(
       fresh,
       this.wet,
-      (c, d) => isPocket(seed, c, d) && !this.dug.has(tileKey(c, d)),
+      (c, d) => isPocket(seed, c, d) && !this.dug.has(tileKey(c, d)) && !this.rubble.has(tileKey(c, d)), // a refilled pocket stays burst
       (c, d) => !freshKeys.has(tileKey(c, d)) && this.solidAt(c, d),
     );
 
     const opened = [...spots, ...change.burst];
+    let dugRubble = false;
     for (const { col: c, depth: d } of opened) {
       const key = tileKey(c, d);
       if (!this.dug.has(key)) {
         this.dug.add(key);
         this.profile.dug.push(key);
       }
+      if (this.rubble.delete(key)) dugRubble = true;
       this.ground.removeTileAt(c, SKY_ROWS + d);
+      this.drawStrut(c, d);
     }
+    if (dugRubble) this.profile.rubble = [...this.rubble];
     // The new holes and their open neighbours get fresh tunnel edges.
     for (const { col: c, depth: d } of opened) {
       for (const [dc, dd] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) this.refreshBack(c + dc, d + dd);
@@ -720,35 +737,102 @@ export class GameScene extends Phaser.Scene {
   }
 
   private fillChunk(index: number) {
-    const seed = this.profile.seed;
-    const cells = generateChunk(seed, index, WORLD_COLS, CHUNK_ROWS);
+    const cells = generateChunk(this.profile.seed, index, WORLD_COLS, CHUNK_ROWS);
     cells.forEach((row, r) => {
       const depth = index * CHUNK_ROWS + r;
       if (depth >= MAX_DEPTH) return;
-      const mapRow = SKY_ROWS + depth;
-      row.forEach((cell, c) => {
-        const open = !cell.solid || this.dug.has(depth * WORLD_COLS + c);
-        this.back.putTileAt(TILE.back(cell.layer, open ? this.backMask(c, depth) : 0), c, mapRow);
-        if (open) {
-          this.drawWater(c, depth);
-          return;
-        }
-        const roll = hash3(seed ^ VARIANT_SALT, c, depth);
-        let tileIndex: number;
-        if (cell.pocket) {
-          tileIndex = TILE.damp(cell.layer);
-        } else if (cell.boulder) {
-          tileIndex = TILE.boulder(cell.layer, roll < 0.5 ? 0 : 1);
-        } else if (cell.layer > 0 && depth === LAYERS[cell.layer].startDepth) {
-          tileIndex = TILE.transition(cell.layer);
-        } else {
-          // Mostly plain rock, with pebbly variants mixed in.
-          tileIndex = TILE.rock(cell.layer, roll < 0.4 ? 0 : 1 + Math.floor(((roll - 0.4) / 0.6) * (ROCK_VARIANTS - 1)));
-        }
-        this.ground.putTileAt(tileIndex, c, mapRow);
-        if (cell.gem) this.gems.putTileAt(TILE.gem(gemIndex(cell.gem)), c, mapRow);
-      });
+      row.forEach((cell, c) => this.drawTile(c, depth, cell));
     });
+  }
+
+  /** Draw one tile as the world has it now: rock, Rubble or open Shaft, with its Gem, Supports and water. */
+  private drawTile(c: number, depth: number, generated?: Cell) {
+    const seed = this.profile.seed;
+    const key = tileKey(c, depth);
+    const mapRow = SKY_ROWS + depth;
+    const isRubble = this.rubble.has(key);
+    const cell = isRubble ? rubbleCell(seed, this.profile.quakes, c, depth) : generated ?? cellAt(seed, c, depth);
+    const open = !isRubble && (!cell.solid || this.dug.has(key));
+    this.back.putTileAt(TILE.back(cell.layer, open ? this.backMask(c, depth) : 0), c, mapRow);
+    this.drawStrut(c, depth);
+    if (open) {
+      this.ground.removeTileAt(c, mapRow);
+      this.gems.removeTileAt(c, mapRow);
+      this.drawWater(c, depth);
+      return;
+    }
+    this.waterLayer.removeTileAt(c, mapRow);
+    const roll = hash3(seed ^ VARIANT_SALT, c, depth);
+    let tileIndex: number;
+    if (isRubble) {
+      tileIndex = TILE.rubble(cell.layer);
+    } else if (cell.pocket) {
+      tileIndex = TILE.damp(cell.layer);
+    } else if (cell.boulder) {
+      tileIndex = TILE.boulder(cell.layer, roll < 0.5 ? 0 : 1);
+    } else if (cell.layer > 0 && depth === LAYERS[cell.layer].startDepth) {
+      tileIndex = TILE.transition(cell.layer);
+    } else {
+      // Mostly plain rock, with pebbly variants mixed in.
+      tileIndex = TILE.rock(cell.layer, roll < 0.4 ? 0 : 1 + Math.floor(((roll - 0.4) / 0.6) * (ROCK_VARIANTS - 1)));
+    }
+    this.ground.putTileAt(tileIndex, c, mapRow);
+    if (cell.gem) this.gems.putTileAt(TILE.gem(gemIndex(cell.gem)), c, mapRow);
+    else this.gems.removeTileAt(c, mapRow);
+  }
+
+  /** Supports show on dug tunnel tiles above the braced depth. */
+  private drawStrut(c: number, depth: number) {
+    if (this.dug.has(tileKey(c, depth)) && depth < this.profile.bracedTo) this.braces.putTileAt(TILE.strut, c, SKY_ROWS + depth);
+    else this.braces.removeTileAt(c, SKY_ROWS + depth);
+  }
+
+  /** New Supports were bought: show them on every loaded braced tunnel tile. */
+  private refreshBraces() {
+    for (const key of this.dug) {
+      const depth = Math.floor(key / WORLD_COLS);
+      if (this.filledChunks.has(Math.floor(depth / CHUNK_ROWS))) this.drawStrut(key % WORLD_COLS, depth);
+    }
+  }
+
+  // ---------- Earthquakes ----------
+
+  /**
+   * A Run just ended at the Surface: tick the Earthquake countdown. On a quake, redraw the Shaft it
+   * filled and drained, and shake everything. Returns the Boss's news, if any.
+   */
+  private runEnded(): Extract<BossMoment, { kind: 'quake' | 'quakeSoon' }> | null {
+    const end = endRun(this.profile, Math.random());
+    if (!end) return null;
+    if (end.kind === 'warning') {
+      this.toast(end.runsLeft <= 1 ? 'Earthquake after your next Run!' : `Earthquake in ${end.runsLeft} Runs`, '#ffb347');
+      return { kind: 'quakeSoon', runs: end.runsLeft };
+    }
+    this.dug = new Set(this.profile.dug);
+    this.rubble = new Set(this.profile.rubble);
+    this.wet = new Set(this.profile.water);
+    const loaded = (d: number) => this.filledChunks.has(Math.floor(d / CHUNK_ROWS));
+    for (const key of end.filled) {
+      const c = key % WORLD_COLS;
+      const d = Math.floor(key / WORLD_COLS);
+      if (!loaded(d)) continue; // drawn when its chunk loads
+      this.drawTile(c, d);
+      for (const [dc, dd] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) this.refreshBack(c + dc, d + dd);
+    }
+    for (const key of end.drained) {
+      const c = key % WORLD_COLS;
+      const d = Math.floor(key / WORLD_COLS);
+      this.drawWater(c, d);
+      this.drawWater(c, d + 1);
+    }
+    this.cameras.main.shake(1600, 0.018);
+    sfx.quake();
+    this.toast('EARTHQUAKE!', '#ffb347');
+    if (end.filled.length) this.toast('The Shaft filled with Rubble: soft digging, fresh Gems', '#ffe2c4');
+    else this.toast('Your Supports held the Shaft open', '#ffe2c4');
+    const news = trackProgress(this.profile, null);
+    if (hasNews(news)) this.game.events.emit(EVENTS.progress, news);
+    return { kind: 'quake', filled: end.filled.length };
   }
 
   /** Is this tile solid rock right now? Works for chunks that haven't loaded yet too. */
@@ -756,7 +840,9 @@ export class GameScene extends Phaser.Scene {
     if (col < 0 || col >= WORLD_COLS) return true;
     if (depth < 0) return false; // open sky
     if (depth >= MAX_DEPTH) return true;
-    return cellAt(this.profile.seed, col, depth).solid && !this.dug.has(depth * WORLD_COLS + col);
+    const key = depth * WORLD_COLS + col;
+    if (this.rubble.has(key)) return true;
+    return cellAt(this.profile.seed, col, depth).solid && !this.dug.has(key);
   }
 
   private backMask(col: number, depth: number): number {

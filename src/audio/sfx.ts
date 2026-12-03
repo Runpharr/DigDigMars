@@ -244,6 +244,22 @@ class Sfx {
     this.noise(0.7, { vol: 0.25, freq: 600, slideTo: 2000, type: 'bandpass', delay: 0.05 });
   }
 
+  /** An Earthquake: a deep, long rumble with rocks clattering down. */
+  quake() {
+    if (!this.on) return;
+    this.noise(2.2, { vol: 0.6, freq: 160, slideTo: 60, type: 'lowpass' });
+    this.tone(55, 1.8, { wave: 'sawtooth', vol: 0.18, slideTo: 38 });
+    this.noise(1.6, { vol: 0.3, freq: 700, slideTo: 250, q: 0.7, type: 'bandpass', delay: 0.2 });
+    for (let i = 0; i < 7; i++) this.noise(0.07, { vol: 0.2, freq: 1800 + Math.random() * 1500, type: 'highpass', delay: 0.3 + i * 0.22 + Math.random() * 0.1 });
+  }
+
+  /** Steel Supports going in. */
+  brace() {
+    if (!this.on) return;
+    for (let i = 0; i < 2; i++) this.tone(820, 0.1, { wave: 'square', vol: 0.12, slideTo: 760, delay: i * 0.16 });
+    this.noise(0.12, { vol: 0.2, freq: 2800, type: 'highpass', delay: 0.02 });
+  }
+
   boulder() {
     if (!this.on || this.throttle('boulder', 260)) return;
     this.tone(320, 0.12, { wave: 'square', vol: 0.12, slideTo: 180 });

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, GAME_HEIGHT, GAME_WIDTH, SAFE_MARGIN, TILE_SIZE, UPGRADES, type GemId, type UpgradeId,
+  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, GAME_HEIGHT, GAME_WIDTH, QUAKE_WARN_RUNS, SAFE_MARGIN, TILE_SIZE, UPGRADES, BRACE_STEP, type GemId, type UpgradeId,
 } from '../config';
 import { EVENTS, REG } from '../events';
 import {
@@ -11,6 +11,7 @@ import { bossLine, type BossMoment } from '../systems/boss';
 import { buyEscapeBore, escapeBoreUnlocked } from '../systems/escapeBore';
 import { pumpFloods, pumpQuote } from '../systems/flood';
 import type { Profile } from '../systems/profile';
+import { bracePrice, buyBrace } from '../systems/quake';
 import { cargoWeight } from '../systems/run';
 import { saveProfile } from '../systems/save';
 import { Button } from '../ui/Button';
@@ -277,9 +278,18 @@ export class UIScene extends Phaser.Scene {
       after(`Floods pumped out! -${cost} HC`);
       this.say({ kind: 'pumped', cost });
       sfx.pump();
-    }, W / 2, W - 120, 26, 0x2f6fa8);
+    }, 60 + half / 2, half, 22, 0x2f6fa8);
+    const brace = wide(482, () => {
+      const cost = buyBrace(this.profile);
+      if (cost === null) return;
+      this.game.events.emit(EVENTS.braced);
+      after(`Shaft braced to ${this.profile.bracedTo} m! -${cost} HC`);
+      this.say({ kind: 'braced', to: this.profile.bracedTo });
+      sfx.brace();
+    }, W - 60 - half / 2, half, 22, 0x8a6514);
 
-    text(W / 2, 540, 28).setText('UPGRADES');
+    text(70, 540, 28, '#ffe2c4', 0).setText('UPGRADES');
+    const quakeLine = text(W - 60, 540, 22, '#ffd0a8', 1);
     const upgradeRows = UPGRADES.map((def, i) => {
       const y = ROW_TOP + i * ROW_STEP;
       const name = text(70, y - 16, 28, '#ffffff', 0);
@@ -359,8 +369,18 @@ ${ready} ready!` : 'GOALS');
 
         const pq = pumpQuote(p);
         pump
-          .setText(pq === 0 ? 'NO FLOODS TO PUMP' : `PUMP OUT FLOODS  ${p.water.length} tiles  ${pq} HC`)
+          .setText(pq === 0 ? 'NO FLOODS\nTO PUMP' : `PUMP ${p.water.length} FLOOD\nTILES  ${pq} HC`)
           .setEnabled(pq > 0 && p.hypeCoin >= pq);
+
+        const bq = bracePrice(p);
+        brace
+          .setText(bq === null
+            ? (p.bracedTo > 0 ? `BRACED TO ${p.bracedTo} m\n(dig deeper)` : 'BRACE SHAFT\n(dig first)')
+            : `BRACE TO ${p.bracedTo + BRACE_STEP} m\n${bq} HC`)
+          .setEnabled(bq !== null && p.hypeCoin >= bq);
+        quakeLine
+          .setText(p.quakeIn <= 1 ? 'Earthquake after next Run!' : `Earthquake in ${p.quakeIn} Runs`)
+          .setColor(p.quakeIn <= QUAKE_WARN_RUNS ? '#ffb347' : '#ffd0a8');
 
         for (const row of upgradeRows) {
           const level = p.upgrades[row.def.id];
