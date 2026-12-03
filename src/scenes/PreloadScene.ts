@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config';
+import { DARKNESS_SCALE, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config';
 import {
   BOSS_FIGURE_H, BOSS_FIGURE_W, BOSS_PORTRAIT, drawBossFigure, drawBossPortrait, drawRocket, ROCKET_H, ROCKET_W,
 } from '../art/bossArt';
@@ -59,11 +59,16 @@ export class PreloadScene extends Phaser.Scene {
     g.destroy();
   }
 
-  /** A screen-sized shadow with a soft clear circle where the CyberRig's lights reach. */
+  /**
+   * A shadow with a soft clear circle where the CyberRig's lights reach. It is drawn at half
+   * resolution and shown at double size (DARKNESS_SCALE), so centred on the CyberRig it covers the
+   * whole screen even when the rig is far from the screen's centre.
+   */
   private makeDarkness() {
     const tex = this.textures.createCanvas('darkness', GAME_WIDTH, GAME_HEIGHT)!;
     const ctx = tex.getContext();
-    const grad = ctx.createRadialGradient(GAME_WIDTH / 2, GAME_HEIGHT / 2, 90, GAME_WIDTH / 2, GAME_HEIGHT / 2, 560);
+    const r = (px: number) => px / DARKNESS_SCALE;
+    const grad = ctx.createRadialGradient(GAME_WIDTH / 2, GAME_HEIGHT / 2, r(90), GAME_WIDTH / 2, GAME_HEIGHT / 2, r(560));
     grad.addColorStop(0, 'rgba(0,0,0,0)');
     grad.addColorStop(0.3, 'rgba(0,0,0,0.3)');
     grad.addColorStop(0.65, 'rgba(0,0,0,0.8)');

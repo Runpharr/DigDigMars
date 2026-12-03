@@ -1,17 +1,18 @@
 import Phaser from 'phaser';
 import type { Stick } from '../events';
-import { dpadDirection } from '../systems/dpad';
+import { combineDirections, dpadDirection, type Direction } from '../systems/dpad';
 
 /**
  * An 8-way D-pad. A press counts the instant it lands, with no slide needed: the direction is
  * picked from where the thumb is relative to the centre, snapped to the 4 arrows or the 4
  * diagonals between them (so ▲ + ◀ thrusts and steers with one thumb). Sliding the thumb changes
  * direction without lifting. Any touch inside its zone (the lower-left of the screen) grabs it.
+ * Two thumbs work too: hold ▲ with one and tap ◀ or ▶ with the other to steer while flying.
  */
 export class DPad {
   readonly vector: Stick = { x: 0, y: 0 };
   enabled = true;
-  private pointerId: number | null = null;
+  private thumbs = new Map<number, Direction>(); // each finger on the pad, by pointer id
   private arms: Record<'up' | 'down' | 'left' | 'right', Phaser.GameObjects.Rectangle>;
   private parts: Phaser.GameObjects.GameObject[] = [];
 
@@ -67,21 +68,26 @@ export class DPad {
   }
 
   private onDown(p: Phaser.Input.Pointer) {
-    if (!this.enabled || this.pointerId !== null || !this.zone.contains(p.x, p.y)) return;
-    this.pointerId = p.id;
+    if (!this.enabled || this.thumbs.has(p.id) || !this.zone.contains(p.x, p.y)) return;
     this.track(p);
   }
 
   private onMove(p: Phaser.Input.Pointer) {
-    if (p.id === this.pointerId) this.track(p);
+    if (this.thumbs.has(p.id)) this.track(p);
   }
 
   private onUp(p: Phaser.Input.Pointer) {
-    if (p.id === this.pointerId) this.release();
+    if (!this.thumbs.delete(p.id)) return;
+    this.update();
   }
 
   private track(p: Phaser.Input.Pointer) {
-    const { x, y } = dpadDirection(p.x - this.cx, p.y - this.cy, this.size * 0.16);
+    this.thumbs.set(p.id, dpadDirection(p.x - this.cx, p.y - this.cy, this.size * 0.16));
+    this.update();
+  }
+
+  private update() {
+    const { x, y } = combineDirections([...this.thumbs.values()]);
     this.vector.x = x;
     this.vector.y = y;
     this.highlight();
@@ -96,9 +102,7 @@ export class DPad {
   }
 
   private release() {
-    this.pointerId = null;
-    this.vector.x = 0;
-    this.vector.y = 0;
-    this.highlight();
+    this.thumbs.clear();
+    this.update();
   }
 }

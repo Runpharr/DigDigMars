@@ -138,67 +138,150 @@ export function drawBossFigure(ctx: CanvasRenderingContext2D) {
   ctx.stroke();
 }
 
-/** A sleek silver rocket with red fins and his gold badge. Flame is drawn separately (particles). */
+/**
+ * His rocket: a tall stainless-steel ship with a rounded nose, two small forward flaps, two big
+ * aft flaps and a cluster of engines. Brushed metal, weld rings and his small gold badge.
+ * Flame is drawn separately (particles).
+ */
 export function drawRocket(ctx: CanvasRenderingContext2D) {
   const W = ROCKET_W;
   const H = ROCKET_H;
   ctx.clearRect(0, 0, W, H);
   const cx = W / 2;
-  const bodyW = 40;
-  // fins
-  ctx.fillStyle = '#d8312a';
+  const bw = 44; // body width
+  const left = cx - bw / 2;
+  const right = cx + bw / 2;
+  const noseH = 58;
+  const base = H - 16; // bottom of the steel body; engines below
+  const LINE = '#2a2e33';
+
+  const steel = (x0: number, x1: number) => {
+    const g = ctx.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, '#6f7780');
+    g.addColorStop(0.22, '#c9ced3');
+    g.addColorStop(0.42, '#f7f8f9');
+    g.addColorStop(0.6, '#b9bfc6');
+    g.addColorStop(0.85, '#8a929b');
+    g.addColorStop(1, '#5d646c');
+    return g;
+  };
+  const flapFill = (x0: number, x1: number) => {
+    const g = ctx.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, '#5b6168');
+    g.addColorStop(0.5, '#a7adb4');
+    g.addColorStop(1, '#5b6168');
+    return g;
+  };
+
+  // aft flaps: big swept panels low on each side
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? left : right;
+    ctx.fillStyle = flapFill(Math.min(x, x + side * 24), Math.max(x, x + side * 24));
+    ctx.beginPath();
+    ctx.moveTo(x, base - 78);
+    ctx.lineTo(x + side * 20, base - 52);
+    ctx.lineTo(x + side * 24, base - 6);
+    ctx.lineTo(x, base - 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = LINE;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  // forward flaps: small panels just below the nose
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? left + 3 : right - 3;
+    ctx.fillStyle = flapFill(Math.min(x, x + side * 16), Math.max(x, x + side * 16));
+    ctx.beginPath();
+    ctx.moveTo(x, noseH - 18);
+    ctx.lineTo(x + side * 13, noseH - 4);
+    ctx.lineTo(x + side * 15, noseH + 24);
+    ctx.lineTo(x, noseH + 26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = LINE;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // the body: a straight steel cylinder with a rounded (ogive) nose
+  ctx.fillStyle = steel(left, right);
   ctx.beginPath();
-  ctx.moveTo(cx - bodyW / 2, H - 70);
-  ctx.lineTo(4, H - 4);
-  ctx.lineTo(cx - bodyW / 2, H - 22);
-  ctx.closePath();
-  ctx.moveTo(cx + bodyW / 2, H - 70);
-  ctx.lineTo(W - 4, H - 4);
-  ctx.lineTo(cx + bodyW / 2, H - 22);
+  ctx.moveTo(left, base);
+  ctx.lineTo(left, noseH);
+  ctx.bezierCurveTo(left, noseH * 0.35, cx - 8, 3, cx, 2);
+  ctx.bezierCurveTo(cx + 8, 3, right, noseH * 0.35, right, noseH);
+  ctx.lineTo(right, base);
   ctx.closePath();
   ctx.fill();
-  // body
-  const grad = ctx.createLinearGradient(cx - bodyW / 2, 0, cx + bodyW / 2, 0);
-  grad.addColorStop(0, '#8e98a3');
-  grad.addColorStop(0.4, '#f4f6f8');
-  grad.addColorStop(1, '#7c8590');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.moveTo(cx, 4);
-  ctx.quadraticCurveTo(cx + bodyW / 2 + 4, 60, cx + bodyW / 2, H - 20);
-  ctx.lineTo(cx - bodyW / 2, H - 20);
-  ctx.quadraticCurveTo(cx - bodyW / 2 - 4, 60, cx, 4);
-  ctx.fill();
-  ctx.strokeStyle = '#3a3f46';
+  ctx.save();
+  ctx.clip();
+  // weld rings and faint vertical brushing
+  ctx.strokeStyle = 'rgba(40,44,50,0.28)';
+  ctx.lineWidth = 1;
+  for (let y = noseH + 4; y < base; y += 13) {
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(right, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  for (const x of [cx - 9, cx - 2, cx + 6]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 10);
+    ctx.lineTo(x, base);
+    ctx.stroke();
+  }
+  // the ship's darker leeward side, with a tile pattern
+  ctx.fillStyle = 'rgba(25,28,33,0.55)';
+  ctx.fillRect(left, 0, 9, base);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  for (let y = 6; y < base; y += 6) for (let x = left + 1; x < left + 9; x += 4) ctx.fillRect(x + ((y / 6) % 2) * 2, y, 2, 3);
+  ctx.restore();
+  ctx.strokeStyle = LINE;
   ctx.lineWidth = 2;
-  ctx.stroke();
-  // nose cone, window, badge, stripes
-  ctx.fillStyle = '#d8312a';
   ctx.beginPath();
-  ctx.moveTo(cx, 4);
-  ctx.quadraticCurveTo(cx + 12, 22, cx + 15, 40);
-  ctx.lineTo(cx - 15, 40);
-  ctx.quadraticCurveTo(cx - 12, 22, cx, 4);
-  ctx.fill();
-  ctx.fillStyle = '#39c6ff';
-  ctx.strokeStyle = '#3a3f46';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx, 74, 11, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(left, base);
+  ctx.lineTo(left, noseH);
+  ctx.bezierCurveTo(left, noseH * 0.35, cx - 8, 3, cx, 2);
+  ctx.bezierCurveTo(cx + 8, 3, right, noseH * 0.35, right, noseH);
+  ctx.lineTo(right, base);
   ctx.stroke();
+
+  // a row of small cabin windows, and his gold badge
+  ctx.fillStyle = '#1b2a3a';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.roundRect(cx - 9 + i * 7, noseH + 10, 4, 6, 1.5);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(140,210,255,0.7)';
+  for (let i = 0; i < 3; i++) ctx.fillRect(cx - 8 + i * 7, noseH + 11, 1.5, 2);
   ctx.fillStyle = GOLD;
   ctx.beginPath();
-  ctx.arc(cx, 120, 9, 0, Math.PI * 2);
+  ctx.arc(cx + 4, 128, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#1d1d24';
-  ctx.font = 'bold 12px Arial';
+  ctx.font = 'bold 10px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('B', cx, 121);
-  ctx.fillStyle = '#d8312a';
-  ctx.fillRect(cx - bodyW / 2 + 1, H - 60, bodyW - 2, 6);
-  // engine bell
-  ctx.fillStyle = '#4a4f57';
-  ctx.fillRect(cx - 12, H - 20, 24, 14);
+  ctx.fillText('B', cx + 4, 129);
+
+  // engine skirt and three engine bells
+  ctx.fillStyle = '#3d4248';
+  ctx.fillRect(left + 2, base, bw - 4, 4);
+  for (const dx of [-12, 0, 12]) {
+    const g = ctx.createLinearGradient(cx + dx - 5, 0, cx + dx + 5, 0);
+    g.addColorStop(0, '#2b2f34');
+    g.addColorStop(0.5, '#7a8089');
+    g.addColorStop(1, '#2b2f34');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(cx + dx - 3, base + 4);
+    ctx.lineTo(cx + dx + 3, base + 4);
+    ctx.lineTo(cx + dx + 5.5, H - 1);
+    ctx.lineTo(cx + dx - 5.5, H - 1);
+    ctx.closePath();
+    ctx.fill();
+  }
 }

@@ -14,7 +14,9 @@
 
 Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or "drill", read Gem and CyberRig.
 
-- **Controls:** ~~virtual joystick~~ an 8-way D-pad in the bottom-left (changed 2026-12-02: the joystick needed a slide before it moved, which felt laggy). A press counts instantly at full strength; pressing between two arms gives the diagonal, so ▲ + ◀ thrusts and steers with one thumb. Down, left and right drill that way; up flies on thrust (the CyberRig never drills up). Desktop maps arrows/WASD to the same actions.
+- **Controls:** ~~virtual joystick~~ an 8-way D-pad in the bottom-left (changed 2026-12-02: the joystick needed a slide before it moved, which felt laggy). A press counts instantly at full strength; pressing between two arms gives the diagonal, so ▲ + ◀ thrusts and steers with one thumb. Down, left and right drill that way; up flies on thrust (the CyberRig never drills up). Desktop maps arrows/WASD to the same actions. (2026-12-03 playtest fixes: two thumbs work, so hold ▲ with one and tap ◀/▶ with the other, their directions add up; straight arms now cover 60° each and diagonals 30°, so a thumb drifting while holding ▲ doesn't start sideways movement; sideways speed is 175 px/s, down from 230, and eases in over about 0.2 s so a quick tap is a nudge.)
+- **Corner assist** (2026-12-03): thrusting up just off-centre under a Shaft would catch the rig's edge on the rim. When the opening above is clear but the rig's edge would hit rock beside it, the rig slides into line with the opening (240 px/s), like slightly rounded corners. While steering sideways it only does this once the rig has bumped its head.
+- **Darkness** (2026-12-03 fix): the shadow is a half-resolution screen-sized texture shown at double size and centred on the CyberRig every frame, so it always reaches the screen's bottom edge (it used to stop 120 px short) and the circle of light stays on the rig when the camera lags.
 - **Run length:** an early Run lasts about 2–5 minutes from leaving the Surface to getting back. Fuel Upgrades let later Runs go deeper and longer.
 - **Gems:** 6 types, each worth more than the one before. They are named here as placeholders: Rust Quartz, Dust Opal, Ice Sapphire, Iron Garnet, Magma Ruby, Core Diamond (Ice Sapphire comes before Iron Garnet so each layer's main Gem matches its layer). Each layer has its own main Gem; the ancient core holds both Magma Ruby and the rarest, Core Diamond.
 - **Layers:** 5 layers, regolith → basalt → ice → iron-rich rock → ancient core. Each is harder to drill and burns more Fuel than the one above it. The ancient core goes on forever, so the game is mostly endless.
@@ -48,16 +50,16 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 ## Escape Bore (2026-12-02, built from GLOSSARY.md)
 
 - **Unlock:** the Depot sells it only once you've been 100 m deep; before that its row says "Reach 100 m to unlock" (playtest change, 2026-12-02).
-- **Buying:** 300 HypeCoin at the Depot, in its own row under the Upgrades. Only one can be carried; the row says LOADED while you have it. It's kept in the save.
+- **Buying:** 2,000 HypeCoin (was 300; changed 2026-12-03) at the Depot, in its own row under the Upgrades. Only one can be carried; the row says LOADED while you have it. It's kept in the save.
 - **Firing:** a purple BORE button shows underground while carrying one (where DEPOT sits at the Surface). Tap once to arm it (it says FIRE! for 2 seconds), then tap again to fire, so a stray tap can't waste it. Keyboard: B twice.
-- **Effect:** a shake, a white flash, and the CyberRig is 500 m higher with all its Gems, Fuel and Hull untouched. It blasts through Boulders; Gems in its path are destroyed.
-  - From shallower than 500 m it goes straight to the Depot, and the Depot opens as on any landing.
-  - Deeper, it stops 500 m up and also drills one tile left and right there, landing the CyberRig in a side pocket with rock under it, so it doesn't fall back down the new Shaft. From there the Astronaut drills back across to their old tunnel to get out. If neither pocket has rock under it (a cave), it stops a little lower where one does (playtest change, 2026-12-02; this replaced a rock plug).
+- **Effect** (animated since 2026-12-03): a shake and a flash, then you watch the CyberRig bore straight up its column (0.9–4.5 s depending on depth; the camera keeps up, rock dust in the layer's colour, a grinding roar), carving the new Shaft as it goes through everything: rock, Boulders, Rubble and Water Pockets. It pops out at the Surface and hops onto the Depot's pad, with all its Gems, Fuel and Hull untouched, and the Depot opens as on any landing. Gems in its path are destroyed.
+  - It always reaches the Surface now (ESCAPE_BORE_RISE is the whole world's depth). The older capped behaviour below is still in the code: set ESCAPE_BORE_RISE back to 500 to bring it back.
+  - With a capped rise, deeper bores stop that far up and also drills one tile left and right there, landing the CyberRig in a side pocket with rock under it, so it doesn't fall back down the new Shaft. From there the Astronaut drills back across to their old tunnel to get out. If neither pocket has rock under it (a cave), it stops a little lower where one does (playtest change, 2026-12-02; this replaced a rock plug).
 - **The new Shaft** it leaves stays dug, all the way down, so it's a quick way back down next Run.
 
 ## The Boss and lifetime value mined (2026-12-02)
 
-- **Look:** a generic smug billionaire in a fishbowl space helmet, shades, swoopy hair and a black jacket with a gold badge, plus a silver rocket with red fins and a "B" badge (art in `src/art/bossArt.ts`). No real person's or company's name or likeness.
+- **Look:** a generic smug billionaire in a fishbowl space helmet, shades, swoopy hair and a black jacket with a gold badge, plus a tall stainless-steel rocket (rounded nose, two small forward flaps, two big aft flaps, three engines, a darker tiled side and a small gold "B" badge; redrawn 2026-12-03, was silver with red fins) (art in `src/art/bossArt.ts`). No real person's or company's name or likeness.
 - **At the Surface:** his rocket is parked on the right of the Surface (column 12) with the Boss waving beside it. When the CyberRig goes underground he hops in and blasts off. When it gets back, his rocket lands (about 1 second), then the Depot opens. After an Emergency Recall he's already there (the fade hides the landing).
 - **He talks** from a speech bubble at the top of the Depot panel (lines in `src/systems/boss.ts`, picked at random from a few per moment): a welcome on your first visit, bragging about a new depth record (10 m or deeper), reacting to your haul or an empty hold, charging you for a rescue, the Escape Bore, selling, Upgrades, and buying a Bore.
 - **Lifetime value mined:** the HypeCoin value of every Gem ever dug into the cargo hold (including Gems later lost to an Emergency Recall; not Gems lost to a full hold). Shown on the Depot panel ("Mined … HC") and the title screen. Saves from before this start at 0.
@@ -124,6 +126,9 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 | FLOOD_MOVE_FACTOR / FLOOD_FUEL_FACTOR | 0.55 / 1.75 | |
 | FLOOD_MAX_FALL / FLOOD_MAX_RISE / FLOOD_BUOYANCY | 170 / 230 / 0.6 | |
 | PUMP_PRICE | 3 | HypeCoin per Flood tile |
+| MOVE_SPEED / SIDE_ACCEL / SIDE_DECEL | 175 / 900 / 2000 | sideways px/s and px/s² |
+| CORNER_ASSIST_SPEED | 240 | px/s |
+| ESCAPE_BORE_PRICE / ESCAPE_BORE_RISE | 2000 / MAX_DEPTH | always reaches the Surface |
 | QUAKE_MIN_RUNS / QUAKE_MAX_RUNS / QUAKE_WARN_RUNS | 6 / 10 / 2 | Runs between Earthquakes; the first is after 10 |
 | QUAKE_FILL_CHANCE / RUBBLE_HARDNESS | 0.85 / 0.5 | |
 | BRACE_STEP / BRACE_PRICE | 20 m / 100 | section k costs BRACE_PRICE × (k + 1) |

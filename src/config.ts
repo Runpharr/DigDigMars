@@ -51,13 +51,17 @@ export const BRACE_PRICE = 100; // HypeCoin for the first section; section k cos
 // ---- CyberRig movement ----
 export const RIG_SIZE = 52; // fits through a one-tile Shaft
 export const GRAVITY = 900;
-export const MOVE_SPEED = 230;
+export const MOVE_SPEED = 175; // top sideways speed, px/s
+export const SIDE_ACCEL = 900; // px/s² while speeding up sideways: a quick tap is a small nudge
+export const SIDE_DECEL = 2000; // px/s² while slowing, stopping or turning round
+export const CORNER_ASSIST_SPEED = 240; // px/s the rig slides to line up with a Shaft it's flying up into
 export const AIR_CONTROL = 0.85;
 export const THRUST_ACCEL = 1750; // at the base climb speed; must beat GRAVITY with an empty cargo hold
 export const BASE_RISE_SPEED = 380; // Jets level 0; thrust grows in step with the climb speed
 export const CARGO_THRUST_PENALTY = 0.012; // thrust is divided by (1 + weight * this)
 export const MAX_FALL_SPEED = 900;
 export const SIDE_DRILL_DELAY_MS = 140; // push against a wall this long to start drilling it
+export const DARKNESS_SCALE = 2; // the darkness texture is screen-sized, shown this much bigger and centred on the CyberRig
 export const CAMERA_LEAD = 120; // px the camera looks below the CyberRig, so more ground below is in view
 
 // ---- Fuel, drilling and Hull ----
@@ -78,8 +82,8 @@ export const FREE_FUEL_FLOOR = 30; // the Boss tops Fuel up to this, free, when 
 export const AUTOSAVE_MS = 10_000;
 
 // ---- Escape Bore: a one-use blast straight up, Gems and all ----
-export const ESCAPE_BORE_PRICE = 300; // HypeCoin; about two early hauls
-export const ESCAPE_BORE_RISE = 500; // m blasted upward; from shallower than this it reaches the Surface
+export const ESCAPE_BORE_PRICE = 2000; // HypeCoin
+export const ESCAPE_BORE_RISE = MAX_DEPTH; // m bored upward: the whole world, so it always reaches the Surface (lower it to stop deep bores short)
 export const ESCAPE_BORE_UNLOCK_DEPTH = 100; // m; the Depot sells it once you've been this deep
 export const ESCAPE_BORE_ARM_MS = 2000; // tap BORE, then tap again within this long to fire
 export const DEPOT_CLOSE_LOCK_MS = 1000; // after the Depot opens by itself on landing, it can't be closed this long (a thumb still on the D-pad)

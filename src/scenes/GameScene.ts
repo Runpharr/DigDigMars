@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import {
-  AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, CHUNK_ROWS, FLOOD_BUOYANCY, FLOOD_FUEL_FACTOR, FLOOD_MAX_FALL, FLOOD_MAX_RISE,
+  AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, DARKNESS_SCALE, CHUNK_ROWS, FLOOD_BUOYANCY, FLOOD_FUEL_FACTOR, FLOOD_MAX_FALL, FLOOD_MAX_RISE,
   FLOOD_MOVE_FACTOR, FLOOD_THRUST_FACTOR, GAME_HEIGHT, GAME_WIDTH, GEMS, GRAVITY, IMPACT_SAFE_SPEED, LAYERS,
-  MAX_DEPTH, MAX_FALL_SPEED, MOVE_SPEED, PAD_COLS, RUBBLE_HARDNESS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
+  MAX_DEPTH, MAX_FALL_SPEED, MOVE_SPEED, SIDE_ACCEL, SIDE_DECEL, CORNER_ASSIST_SPEED, PAD_COLS, RUBBLE_HARDNESS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
   SPAWN_COL, TILE_SIZE, WORLD_COLS,
 } from '../config';
 import { BOSS_FIGURE_H, ROCKET_H } from '../art/bossArt';
@@ -187,7 +187,7 @@ export class GameScene extends Phaser.Scene {
     this.bubbles.setDepth(7);
 
     // Gets darker with depth; drawn over the world but under the HUD scene
-    this.darkness = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2 - CAMERA_LEAD, 'darkness').setScrollFactor(0).setDepth(20).setAlpha(0);
+    this.darkness = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2 - CAMERA_LEAD, 'darkness').setScrollFactor(0).setDepth(20).setAlpha(0).setScale(DARKNESS_SCALE);
 
     // When an Upgrade is bought, the CyberRig's look changes.
     const onUpgraded = () => applyRigLook(this.rig, this.profile.upgrades);
@@ -268,6 +268,7 @@ export class GameScene extends Phaser.Scene {
     const maxRise = wet ? FLOOD_MAX_RISE : stats.maxRise;
     if (body.velocity.y < -maxRise) body.setVelocityY(-maxRise);
     if (wet && body.velocity.y > FLOOD_MAX_FALL) body.setVelocityY(FLOOD_MAX_FALL); // sinks gently
+    if (thrusting) this.cornerAssist(body, Math.abs(input.x) > 0.25, dt);
     this.flame.emitting = thrusting;
     if (thrusting) sfx.thrustStart();
     else sfx.thrustStop();
@@ -275,7 +276,12 @@ export class GameScene extends Phaser.Scene {
     // Sideways movement
     const ax = Math.abs(input.x);
     const speed = MOVE_SPEED * (onGround ? 1 : AIR_CONTROL) * (wet ? FLOOD_MOVE_FACTOR : 1);
-    body.setVelocityX(ax > 0.25 ? Math.sign(input.x) * speed * Math.min(1, ax * 1.3) : 0);
+    const targetVx = ax > 0.25 ? Math.sign(input.x) * speed * Math.min(1, ax * 1.3) : 0;
+    // Ease into sideways speed (a quick tap is a nudge), and stop or turn round quicker than that.
+    const vx = body.velocity.x;
+    const speedingUp = targetVx !== 0 && Math.sign(targetVx) === Math.sign(vx || targetVx) && Math.abs(targetVx) > Math.abs(vx);
+    const rate = (speedingUp ? SIDE_ACCEL : SIDE_DECEL) * dt;
+    body.setVelocityX(vx + Phaser.Math.Clamp(targetVx - vx, -rate, rate));
     if (input.x !== 0) this.rig.setFlipX(input.x < 0);
 
     // Drilling: only from solid footing
@@ -299,6 +305,30 @@ export class GameScene extends Phaser.Scene {
     if (this.saveTimer >= AUTOSAVE_MS) this.persist();
   }
 
+  /**
+   * Flying up into a Shaft a little off-centre would catch the rig's edge on the rock beside it.
+   * Like slightly rounded corners: slide it into line with the opening instead. While steering
+   * sideways it only helps once the rig has actually bumped its head.
+   */
+  private cornerAssist(body: Phaser.Physics.Arcade.Body, steering: boolean, dt: number) {
+    const col = Math.floor(this.rig.x / T);
+    const off = this.rig.x - (col * T + T / 2);
+    if (Math.abs(off) < 0.5) return;
+    const depth = Math.floor((body.top - 4) / T) - SKY_ROWS; // the row just above the rig's head
+    if (this.solidAt(col, depth)) return; // no opening above to line up with
+    const side = Math.sign(off);
+    const edgeCol = Math.floor(((side > 0 ? body.right : body.left) - side) / T);
+    if (edgeCol === col || !this.solidAt(edgeCol, depth)) return; // the edge is clear
+    if (steering && !body.blocked.up) return;
+    this.rig.x -= side * Math.min(Math.abs(off), CORNER_ASSIST_SPEED * dt);
+  }
+
+  /** The dark deepens with depth, and the CyberRig's circle of light goes wherever it is on screen. */
+  private updateDarkness(depth: number) {
+    const cam = this.cameras.main;
+    this.darkness.setAlpha(darknessAt(depth)).setPosition(this.rig.x - cam.scrollX, this.rig.y - cam.scrollY);
+  }
+
   /** Bookkeeping after the CyberRig moves: depth, chunks, Recall, arriving at the Surface. */
   private afterMove(maxFuel: number, onGround: boolean) {
     const row = Math.floor(this.rig.y / T);
@@ -311,7 +341,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.registry.set(REG.depth, depth);
     if (depth > this.profile.deepest) this.profile.deepest = depth;
-    this.darkness.setAlpha(darknessAt(depth));
+    this.updateDarkness(depth);
     sfx.setDepth(depth);
     if (underground && depth > this.trackedDepth) {
       this.trackedDepth = depth;
@@ -504,9 +534,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * The Escape Bore: a white flash and a roar, then the CyberRig is 500 m higher (or at the Depot)
-   * with all its Gems, and a new vertical stretch of Shaft below it. Deep down it lands in a side
-   * pocket so it doesn't fall back. Blasts through Boulders; Gems in the way are destroyed.
+   * The Escape Bore: a flash and a roar, then the CyberRig bores straight up through everything
+   * (rock, Boulders, Rubble, pockets) with all its Gems, carving a new Shaft from where it started,
+   * and pops out at the Surface and hops to the Depot. Gems in its path are destroyed.
+   * (If ESCAPE_BORE_RISE is set below the world's depth, a deep bore stops in a side pocket instead.)
    */
   private fireEscapeBore() {
     const row = Math.floor(this.rig.y / T);
@@ -523,7 +554,6 @@ export class GameScene extends Phaser.Scene {
     body.setAcceleration(0, 0);
     body.moves = false;
     this.collider.active = false;
-    this.dust.emitting = false;
     this.rig.setAngle(0);
     this.flame.emitting = true;
     this.sparks.explode(30, this.rig.x, this.rig.y + 20);
@@ -531,37 +561,90 @@ export class GameScene extends Phaser.Scene {
     cam.shake(450, 0.015);
     sfx.thrustStop();
     sfx.boreFire();
-    this.tweens.add({ targets: this.rig, y: this.rig.y - 40, duration: 300, ease: 'Quad.easeIn' });
+    this.tweens.add({ targets: this.rig, x: col * T + T / 2, y: this.rig.y + 12, duration: 300, ease: 'Quad.easeOut' }); // brace for it
+
+    // The column carves open as the CyberRig's nose reaches each tile; side pockets open at the end.
+    const column = plan.carve.filter((s) => s.col === col).sort((a, b) => b.depth - a.depth);
+    const sides = plan.carve.filter((s) => s.col !== col);
+    let next = 0; // index into column of the next tile to carve
+    const carveTo = (noseDepth: number) => {
+      const spots: Spot[] = [];
+      while (next < column.length && column[next].depth >= noseDepth) spots.push(column[next++]);
+      if (!spots.length) return;
+      for (const { col: c, depth: d } of spots) this.gems.removeTileAt(c, SKY_ROWS + d);
+      this.openGround(spots);
+    };
 
     this.time.delayedCall(320, () => {
-      cam.flash(500, 255, 240, 220);
-      for (const { col: c, depth: d } of plan.carve) this.gems.removeTileAt(c, SKY_ROWS + d);
-      this.openGround(plan.carve);
-
-      const { land } = plan;
-      this.boreHome = plan.reachesSurface;
-      const to = plan.reachesSurface ? this.spawnPoint() : { x: land.col * T + T / 2, y: (SKY_ROWS + land.depth) * T + T / 2 };
-      this.ensureChunks(land.depth);
-      this.tweens.killTweensOf(this.rig); // the lift-off nudge must not drag it back after the jump
-      this.rig.setPosition(to.x, to.y);
-      body.reset(to.x, to.y);
-      body.moves = true;
-      this.collider.active = true;
-      this.flame.emitting = false;
-      this.prevVy = 0;
-      this.wasOnGround = true;
-      cam.centerOn(to.x, to.y + CAMERA_LEAD);
-      this.busy = false;
-      this.registry.set(REG.boring, false);
-      if (plan.reachesSurface) {
-        this.toast('Escape Bore! Straight home.', '#e0b3ff');
-      } else {
-        this.toast(`Escape Bore! Up ${fromDepth - land.depth} m`, '#e0b3ff');
-        this.toast('Drill back to your tunnel', '#ffe2c4');
-      }
-      this.persist();
-      // Arriving at the Surface is picked up by afterMove (it opens the Depot) on the next frame.
+      cam.flash(250, 255, 240, 220);
+      cam.setLerp(1, 1); // keep up with the CyberRig at full speed
+      sfx.drillStart(6);
+      const spawn = this.spawnPoint();
+      const riseY = plan.reachesSurface ? spawn.y : (SKY_ROWS + plan.land.depth) * T + T / 2;
+      const rows = (this.rig.y - riseY) / T;
+      const duration = Phaser.Math.Clamp(600 + rows * 8, 900, 4500);
+      cam.shake(duration, 0.006);
+      this.dust.emitting = true;
+      this.tweens.add({
+        targets: this.rig,
+        y: riseY,
+        duration,
+        ease: 'Cubic.easeInOut',
+        onUpdate: () => {
+          const nose = Math.floor((this.rig.y - T / 2) / T) - SKY_ROWS; // the row the top of the rig is in
+          carveTo(nose - 1);
+          const depth = Math.max(0, Math.floor(this.rig.y / T) - SKY_ROWS + 1);
+          this.ensureChunks(Math.max(0, nose));
+          this.registry.set(REG.depth, depth);
+          this.updateDarkness(depth);
+          this.dust.setParticleTint(layerAt(Math.max(0, nose)).color);
+          this.dust.setPosition(this.rig.x, this.rig.y - T / 2);
+        },
+        onComplete: () => {
+          carveTo(-1);
+          if (sides.length) this.openGround(sides);
+          this.dust.emitting = false;
+          sfx.drillStop();
+          const to = plan.reachesSurface ? spawn : { x: plan.land.col * T + T / 2, y: riseY };
+          if (plan.reachesSurface) {
+            this.sparks.explode(40, this.rig.x, SKY_ROWS * T);
+            cam.shake(300, 0.012);
+          }
+          // Hop out of the hole: to the Depot's pad, or sideways into the pocket.
+          this.tweens.add({ targets: this.rig, x: to.x, duration: 650, ease: 'Sine.easeInOut' });
+          this.tweens.add({
+            targets: this.rig,
+            y: to.y - (plan.reachesSurface ? 150 : 24),
+            duration: 325,
+            ease: 'Quad.easeOut',
+            yoyo: true,
+            onComplete: () => this.endEscapeBore(body, to, plan.reachesSurface, fromDepth - plan.land.depth),
+          });
+        },
+      });
     });
+  }
+
+  private endEscapeBore(body: Phaser.Physics.Arcade.Body, to: { x: number; y: number }, home: boolean, rise: number) {
+    this.rig.setPosition(to.x, to.y);
+    body.reset(to.x, to.y);
+    body.moves = true;
+    this.collider.active = true;
+    this.flame.emitting = false;
+    this.prevVy = 0;
+    this.wasOnGround = true;
+    this.cameras.main.setLerp(0.15, 0.15);
+    this.boreHome = home;
+    this.busy = false;
+    this.registry.set(REG.boring, false);
+    if (home) {
+      this.toast('Escape Bore! Straight home.', '#e0b3ff');
+    } else {
+      this.toast(`Escape Bore! Up ${rise} m`, '#e0b3ff');
+      this.toast('Drill back to your tunnel', '#ffe2c4');
+    }
+    this.persist();
+    // Arriving at the Surface is picked up by afterMove (it opens the Depot) on the next frame.
   }
 
   // ---------- Water Pockets and Floods ----------

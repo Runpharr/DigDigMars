@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, PAD_COLS } from '../src/config';
+import { ESCAPE_BORE_PRICE, ESCAPE_BORE_UNLOCK_DEPTH, MAX_DEPTH, PAD_COLS } from '../src/config';
+
+const RISE = 500; // a capped rise, to test the side-pocket landing
 import { buyEscapeBore, escapeBoreUnlocked, planEscapeBore } from '../src/systems/escapeBore';
 import { freshProfile } from '../src/systems/profile';
 
@@ -55,16 +57,23 @@ describe('planEscapeBore', () => {
     expect(plan.carve.map((s) => s.depth)).toEqual(Array.from({ length: 40 }, (_, i) => i));
   });
 
+  it('by default bores all the way to the Surface, however deep', () => {
+    const plan = planEscapeBore(6, MAX_DEPTH - 1, allSolid);
+    expect(plan.reachesSurface).toBe(true);
+    expect(plan.carve.length).toBe(MAX_DEPTH - 1);
+    expect(ESCAPE_BORE_PRICE).toBe(2000);
+  });
+
   it('never carves the landing pad', () => {
     const plan = planEscapeBore(PAD_COLS - 1, 30, allSolid);
     expect(has(plan, PAD_COLS - 1, 0)).toBe(false);
     expect(has(plan, PAD_COLS - 1, 1)).toBe(true);
   });
 
-  it('from deep down, rises ESCAPE_BORE_RISE and opens a pocket left and right to land in', () => {
+  it('with a capped rise, from deep down, rises that far and opens a pocket left and right to land in', () => {
     const from = 800;
-    const land = from - ESCAPE_BORE_RISE;
-    const plan = planEscapeBore(4, from, allSolid);
+    const land = from - RISE;
+    const plan = planEscapeBore(4, from, allSolid, RISE);
     expect(plan.reachesSurface).toBe(false);
     expect(plan.land.depth).toBe(land);
     expect(Math.abs(plan.land.col - 4)).toBe(1); // in a side pocket, not over the Shaft
@@ -76,17 +85,17 @@ describe('planEscapeBore', () => {
   });
 
   it('at the edge of the world, opens only the pocket that fits', () => {
-    const plan = planEscapeBore(0, 800, allSolid);
+    const plan = planEscapeBore(0, 800, allSolid, RISE);
     expect(plan.land.col).toBe(1);
     expect(plan.carve.some((s) => s.col < 0)).toBe(false);
   });
 
   it('lands in the pocket that has a floor, or lower if neither does', () => {
     const from = 800;
-    const land = from - ESCAPE_BORE_RISE;
-    expect(planEscapeBore(4, from, (c, d) => !(c === 3 && d === land + 1)).land).toEqual({ col: 5, depth: land });
+    const land = from - RISE;
+    expect(planEscapeBore(4, from, (c, d) => !(c === 3 && d === land + 1), RISE).land).toEqual({ col: 5, depth: land });
     const cave = (_c: number, d: number) => d !== land + 1 && d !== land + 2;
-    expect(planEscapeBore(4, from, cave).land.depth).toBe(land + 2);
+    expect(planEscapeBore(4, from, cave, RISE).land.depth).toBe(land + 2);
   });
 });
 

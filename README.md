@@ -4,7 +4,7 @@ A fun mobile or browser game: drill into Mars for Gems, fly them back to the Sur
 **Play:** https://runpharr.github.io/DigDigMars/
 
 ## Controls
-- **Phone:** the D-pad in the bottom-left. Press ▼ ◀ ▶ to drill that way, and ▲ to fly. Press between two arms for a diagonal (▲ + ◀ flies left). Carrying an Escape Bore? Tap BORE twice to blast 500 m up with your Gems.
+- **Phone:** the D-pad in the bottom-left. Press ▼ ◀ ▶ to drill that way, and ▲ to fly. Press between two arms for a diagonal (▲ + ◀ flies left), or use two thumbs: hold ▲ and tap ◀ or ▶ to steer. Carrying an Escape Bore? Tap BORE twice to bore straight up to the Surface with your Gems.
 - **Water:** from 30 m down, damp-looking rock hides Water Pockets. Drill into one and its water floods the bottom of your Shaft. Water slows you and burns Fuel faster; the Depot's PUMP button clears it.
 - **Earthquakes:** every 6–10 Runs (the Depot counts down, and the Boss warns you), an Earthquake fills most of your Shaft with Rubble: easy digging, fresh Gems. BRACE at the Depot keeps the top of your Shaft open, 20 m at a time.
 - **Goals:** GOALS on the Depot panel shows the Boss's daily and weekly Missions (claim rewards there) and your Milestones.

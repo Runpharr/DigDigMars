@@ -15,7 +15,7 @@ const game = new Phaser.Game({
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  input: { activePointers: 2 },
+  input: { activePointers: 4 }, // two thumbs on the D-pad, plus buttons
   render: { roundPixels: true },
   physics: {
     default: 'arcade',

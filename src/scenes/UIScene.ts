@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, GAME_HEIGHT, GAME_WIDTH, QUAKE_WARN_RUNS, SAFE_MARGIN, TILE_SIZE, UPGRADES, BRACE_STEP, type GemId, type UpgradeId,
+  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, GAME_HEIGHT, GAME_WIDTH, MAX_DEPTH, QUAKE_WARN_RUNS, SAFE_MARGIN, TILE_SIZE, UPGRADES, BRACE_STEP, type GemId, type UpgradeId,
 } from '../config';
 import { EVENTS, REG } from '../events';
 import {
@@ -393,7 +393,7 @@ ${ready} ready!` : 'GOALS');
 
         const open = escapeBoreUnlocked(p);
         boreName.setText(p.escapeBore ? 'Escape Bore  (carrying 1)' : 'Escape Bore');
-        boreDetail.setText(open ? `Up ${ESCAPE_BORE_RISE} m with your Gems` : `Reach ${ESCAPE_BORE_UNLOCK_DEPTH} m to unlock`);
+        boreDetail.setText(open ? (ESCAPE_BORE_RISE >= MAX_DEPTH ? 'Bores you home, Gems and all' : `Up ${ESCAPE_BORE_RISE} m with your Gems`) : `Reach ${ESCAPE_BORE_UNLOCK_DEPTH} m to unlock`);
         boreBuy
           .setText(p.escapeBore ? 'LOADED' : open ? `${ESCAPE_BORE_PRICE} HC` : 'LOCKED')
           .setEnabled(open && !p.escapeBore && p.hypeCoin >= ESCAPE_BORE_PRICE);

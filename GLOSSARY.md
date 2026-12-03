@@ -29,7 +29,7 @@ The Boss's rescue when Fuel or Hull runs out underground. It brings the Astronau
 _Avoid_: Death, respawn, game over
 
 **Escape Bore**:
-A costly one-use item that blasts the CyberRig 500 m straight up with all its cargo, leaving a new vertical stretch of Shaft. Only one can be carried at a time, and it's sold only after reaching 100 m.
+A costly one-use item that bores the CyberRig straight up through anything to the Surface with all its cargo, leaving a new Shaft from where it started. Only one can be carried at a time, and it's sold only after reaching 100 m.
 _Avoid_: Drill-up, emergency drill, teleport
 
 **Skin**:

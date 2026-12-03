@@ -1,4 +1,4 @@
-// The Escape Bore: a costly one-use blast straight up, keeping all the Gems. Pure logic: no Phaser.
+// The Escape Bore: a costly one-use bore straight up to the Surface, keeping all the Gems. Pure logic: no Phaser.
 import { ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, PAD_COLS, WORLD_COLS } from '../config';
 import type { Profile } from './profile';
 
@@ -32,10 +32,16 @@ export interface BorePlan {
  * Shaft, and the CyberRig lands in one that has rock under it, so it doesn't fall straight back
  * down. From there the Astronaut can drill back across to their old tunnel.
  * `solid(col, depth)` says whether a tile is rock right now. If neither pocket has a floor
- * (a cave), it stops a little lower where one does.
+ * (a cave), it stops a little lower where one does. With the default `rise` (the whole world)
+ * it always reaches the Surface.
  */
-export function planEscapeBore(col: number, fromDepth: number, solid: (col: number, depth: number) => boolean): BorePlan {
-  const target = fromDepth - ESCAPE_BORE_RISE;
+export function planEscapeBore(
+  col: number,
+  fromDepth: number,
+  solid: (col: number, depth: number) => boolean,
+  rise = ESCAPE_BORE_RISE,
+): BorePlan {
+  const target = fromDepth - rise;
   if (target <= 0) {
     const top = col < PAD_COLS ? 1 : 0;
     const carve: Spot[] = [];
