@@ -73,7 +73,9 @@ function sanitize(raw: Record<string, unknown>, newSeed: number): Profile {
     ? [...new Set(raw.milestones.filter((id): id is string => typeof id === 'string' && known.has(id)))]
     : [];
 
-  const dug = Array.isArray(raw.dug) ? raw.dug.filter((n): n is number => isInt(n) && n >= 0) : [];
+  const tiles = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => isInt(n) && n >= 0))] : []);
+  const dug = tiles(raw.dug);
+  const water = tiles(raw.water);
 
   return {
     hypeCoin: num(raw.hypeCoin, base.hypeCoin),
@@ -84,9 +86,11 @@ function sanitize(raw: Record<string, unknown>, newSeed: number): Profile {
     hull: num(raw.hull, base.hull),
     cargo,
     dug,
+    water,
     escapeBore: raw.escapeBore === true,
     lifetimeMined: num(raw.lifetimeMined, 0),
     gemsFound: gemCounts(raw.gemsFound),
+    pocketsBurst: isInt(raw.pocketsBurst) && (raw.pocketsBurst as number) > 0 ? (raw.pocketsBurst as number) : 0,
     milestones,
     missions: sanitizeBoard(raw.missions),
   };

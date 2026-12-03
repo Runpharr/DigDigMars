@@ -15,6 +15,7 @@ const moments: BossMoment[] = [
   { kind: 'boreBought' },
   { kind: 'newMissions' },
   { kind: 'missionClaimed', reward: 120 },
+  { kind: 'pumped', cost: 45 },
 ];
 
 describe('bossLine', () => {

@@ -106,3 +106,27 @@ describe('saving Milestones and Missions', () => {
     expect(legacy.missions.daily).toEqual([]);
   });
 });
+
+describe('saving Floods', () => {
+  it('round-trips Flood tiles and pockets burst, and old saves start dry', async () => {
+    const { freshProfile } = await import('../src/systems/profile');
+    const { loadProfile, saveProfile } = await import('../src/systems/save');
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const p = freshProfile(9);
+    p.water = [600, 615, 615, -3, 1.5] as number[];
+    p.pocketsBurst = 2;
+    saveProfile(storage, p);
+    const back = loadProfile(storage, 1);
+    expect(back.water).toEqual([600, 615]);
+    expect(back.pocketsBurst).toBe(2);
+
+    const old = JSON.parse(store.get('digdigmars.save')!);
+    delete old.profile.water;
+    delete old.profile.pocketsBurst;
+    store.set('digdigmars.save', JSON.stringify(old));
+    const legacy = loadProfile(storage, 1);
+    expect(legacy.water).toEqual([]);
+    expect(legacy.pocketsBurst).toBe(0);
+  });
+});

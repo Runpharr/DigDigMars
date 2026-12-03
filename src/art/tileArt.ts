@@ -19,10 +19,22 @@ export const TILE = {
   boulder: (layer: number, variant: number) => 20 + layer * BOULDER_VARIANTS + variant, // 20..29
   transition: (layer: number) => 30 + layer - 1, // 30..33: the jagged top row of layers 1..4
   gem: (gem: number) => 34 + gem, // 34..39
+  damp: (layer: number) => 40 + layer, // 40..44: a hidden Water Pocket, rock with a damp sheen
+  water: 45, // a Flood tile
+  waterTop: 46, // a Flood tile with the water's surface across its top
   back: (layer: number, mask: number) => 48 + layer * 16 + mask, // 48..127
   firstGem: 34,
-  lastSolid: 33, // every index up to here collides
+  lastSolid: 33, // every index up to here collides, plus the damp tiles
 } as const;
+
+/** Every tile index the CyberRig collides with. */
+export const SOLID_TILES = [
+  ...Array.from({ length: TILE.lastSolid + 1 }, (_, i) => i),
+  ...LAYERS.map((_, layer) => TILE.damp(layer)),
+];
+
+/** Where the water's surface sits in a waterTop tile, in px from its top. */
+export const WATERLINE = 12;
 
 /** Neighbour bits for tunnel backgrounds: set when that neighbour is solid rock. */
 export const MASK = { up: 1, right: 2, down: 4, left: 8 } as const;
@@ -283,6 +295,67 @@ function drawGem(ctx: CanvasRenderingContext2D, index: number, gem: number) {
   ctx.fill();
 }
 
+/** Rock with a hidden Water Pocket behind it: darker, cooler, with a few glistening drops. Subtle on purpose. */
+function drawDamp(ctx: CanvasRenderingContext2D, index: number, field: RGB[], layer: number) {
+  putField(ctx, index, (x, y) => mix(scale(field[y * S + x], 0.8), [40, 70, 110], 0.14));
+  const [ox, oy] = tileOrigin(index);
+  const rng = createRng(7100 + layer);
+  // dark seep streaks running down
+  ctx.strokeStyle = 'rgba(10,20,40,0.28)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    const x = ox + 12 + rng() * (S - 24);
+    const y = oy + 8 + rng() * 20;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + (rng() - 0.5) * 8, y + 14, x + (rng() - 0.5) * 6, y + 22 + rng() * 14);
+    ctx.stroke();
+  }
+  // glistening drops
+  for (let i = 0; i < 4; i++) {
+    const x = ox + 10 + rng() * (S - 20);
+    const y = oy + 10 + rng() * (S - 20);
+    const r = 1.8 + rng() * 1.6;
+    ctx.fillStyle = 'rgba(150,200,255,0.55)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * 1.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillRect(x - r * 0.5, y - r * 0.7, 1.5, 1.5);
+  }
+}
+
+/** Flood water: opaque here, the layer that shows it is drawn see-through. `top`: has the surface. */
+function drawWater(ctx: CanvasRenderingContext2D, index: number, top: boolean) {
+  const [ox, oy] = tileOrigin(index);
+  ctx.clearRect(ox, oy, S, S);
+  const y0 = top ? WATERLINE : 0;
+  const grad = ctx.createLinearGradient(0, oy, 0, oy + S);
+  grad.addColorStop(0, '#3f8fd6');
+  grad.addColorStop(1, '#1d4f8f');
+  ctx.fillStyle = grad;
+  ctx.fillRect(ox, oy + y0, S, S - y0);
+  // soft ripples (periodic across the tile, so neighbours join)
+  ctx.strokeStyle = 'rgba(160,215,255,0.35)';
+  ctx.lineWidth = 2;
+  for (const [y, phase] of [[24, 0], [44, 2]] as const) {
+    if (y < y0 + 4) continue;
+    ctx.beginPath();
+    for (let x = 0; x <= S; x += 4) {
+      const yy = oy + y + Math.sin((x / S) * Math.PI * 4 + phase) * 2;
+      if (x === 0) ctx.moveTo(ox + x, yy);
+      else ctx.lineTo(ox + x, yy);
+    }
+    ctx.stroke();
+  }
+  if (top) {
+    ctx.fillStyle = '#bfe6ff';
+    ctx.fillRect(ox, oy + WATERLINE, S, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    for (let x = 6; x < S; x += 22) ctx.fillRect(ox + x, oy + WATERLINE + 5, 8, 2);
+  }
+}
+
 const LIP_PHASE = { up: 0.4, right: 1.9, down: 3.1, left: 4.6 };
 
 /** A tunnel background: dark rock, with a jagged lip and soft shadow along each solid side. */
@@ -327,6 +400,7 @@ export function drawTileset(ctx: CanvasRenderingContext2D) {
       });
       if (v > 0) drawPebbles(ctx, TILE.rock(layer, v), layer, v);
     }
+    drawDamp(ctx, TILE.damp(layer), field, layer);
     for (let v = 0; v < BOULDER_VARIANTS; v++) drawBoulder(ctx, TILE.boulder(layer, v), field, v);
     for (let mask = 0; mask < 16; mask++) drawBack(ctx, TILE.back(layer, mask), field, mask);
 
@@ -343,4 +417,6 @@ export function drawTileset(ctx: CanvasRenderingContext2D) {
   });
 
   GEMS.forEach((_, i) => drawGem(ctx, TILE.gem(i), i));
+  drawWater(ctx, TILE.water, false);
+  drawWater(ctx, TILE.waterTop, true);
 }

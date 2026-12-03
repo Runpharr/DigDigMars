@@ -63,7 +63,7 @@ A lump of solid granite in the ground that the CyberRig can't drill through, so 
 _Avoid_: Bedrock, solid rock, unbreakable block, obstacle
 
 **Water Pocket**:
-A hidden body of water in the ground that floods the Shaft when drilled into. Often holds rarer Gems.
+A hidden body of water in the ground that floods the Shaft when drilled into. Its rock looks faintly damp, and the rock around it often holds rarer Gems.
 _Avoid_: Lake, aquifer, puddle
 
 **Acid Pocket**:
@@ -71,7 +71,7 @@ Venus's version of a Water Pocket. It floods the same way and also eats the Hull
 _Avoid_: Acid lake, toxic pocket
 
 **Flood**:
-Water or acid from a pocket that has filled the lowest open part of a Shaft. It slows the CyberRig and burns more Fuel, and stays until pumped out or filled in by an Earthquake.
+Water or acid from a pocket that has filled the lowest open part of a Shaft. It slows the CyberRig and burns more Fuel, and stays until pumped out at the Depot or filled in by an Earthquake.
 _Avoid_: Flooding, water level, leak
 
 **Cave-in**:

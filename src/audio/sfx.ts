@@ -219,6 +219,31 @@ class Sfx {
     this.tone(110, 0.25, { wave: 'square', vol: 0.12, delay: 0.16 });
   }
 
+  /** A Water Pocket bursts: a crack, then a rushing gush. */
+  floodBurst(size: number) {
+    if (!this.on) return;
+    const k = Math.min(1, 0.6 + size / 20);
+    this.noise(0.1, { vol: 0.4, freq: 3000, type: 'highpass' }); // crack
+    this.tone(520, 0.18, { wave: 'triangle', vol: 0.2, slideTo: 300 });
+    this.noise(1.1 * k + 0.4, { vol: 0.5 * k, freq: 2400, slideTo: 500, q: 0.9, type: 'bandpass', delay: 0.05 }); // gush
+    this.noise(0.9, { vol: 0.25 * k, freq: 900, slideTo: 300, delay: 0.15 }); // rumble of water
+    for (let i = 0; i < 5; i++) this.tone(700 + Math.random() * 900, 0.08, { vol: 0.08, slideTo: 1400 + Math.random() * 600, delay: 0.25 + i * 0.13 }); // gloops
+  }
+
+  /** Into or out of a Flood. */
+  splash(into: boolean) {
+    if (!this.on || this.throttle('splash', 300)) return;
+    this.noise(0.3, { vol: 0.35, freq: into ? 2600 : 3400, slideTo: into ? 700 : 1500, q: 0.8, type: 'bandpass' });
+    this.tone(into ? 900 : 600, 0.12, { vol: 0.1, slideTo: into ? 400 : 1200, delay: 0.04 });
+  }
+
+  /** The pumps at the Depot. */
+  pump() {
+    if (!this.on) return;
+    for (let i = 0; i < 3; i++) this.tone(180, 0.16, { wave: 'square', vol: 0.12, slideTo: 120, delay: i * 0.18 });
+    this.noise(0.7, { vol: 0.25, freq: 600, slideTo: 2000, type: 'bandpass', delay: 0.05 });
+  }
+
   boulder() {
     if (!this.on || this.throttle('boulder', 260)) return;
     this.tone(320, 0.12, { wave: 'square', vol: 0.12, slideTo: 180 });

@@ -71,9 +71,18 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 ## Milestones and Missions (2026-12-02)
 
 - **Goals screen:** a purple GOALS button beside DIG! on the Depot panel opens it. It says "GOALS / N ready!" when Mission rewards are waiting.
-- **Milestones** (16, in `src/systems/milestones.ts`) are permanent and pay HypeCoin once, the moment they're reached, anywhere: depths (25, 60, 100, 110, 180, 300, 500, 1000 m), Gems dug up (first, 100), first Magma Ruby and Core Diamond, and Lifetime Mined (1k, 10k, 50k, 250k HC). Century (100 m) is the Escape Bore unlock. Rewards run 25–4000 HC. Saves from before this get paid for Milestones they'd already reached when the game loads.
+- **Milestones** (17, in `src/systems/milestones.ts`) are permanent and pay HypeCoin once, the moment they're reached, anywhere: depths (25, 60, 100, 110, 180, 300, 500, 1000 m), Gems dug up (first, 100), first Water Pocket burst, first Magma Ruby and Core Diamond, and Lifetime Mined (1k, 10k, 50k, 250k HC). Century (100 m) is the Escape Bore unlock. Rewards run 25–4000 HC. Saves from before this get paid for Milestones they'd already reached when the game loads.
 - **Missions** (in `src/systems/missions.ts`) come from the Boss: 3 daily (new at local midnight) and 1 weekly (new every Monday, about 4× bigger). Kinds: dig up N Gems, dig up N of one Gem (only Gems from layers you've reached), reach a depth you've already been to, sell N HC of Gems, drill N tiles, bring home an N HC haul. Targets and rewards grow with your deepest dive. The same day on the same Drill Site always gives the same Missions.
 - **Claiming:** finished Missions show a green CLAIM button on the Goals screen; the Boss comments when you claim. Alerts (toast and sound) pop up the moment a Milestone is reached or a Mission is finished, even underground. The Boss announces new Missions when you open the Depot on a new day.
+
+## Water Pockets and Floods (2026-12-02, built from GLOSSARY.md)
+
+- **Water Pockets** (in `src/systems/terrain.ts`) are blobs of tiles from 30 m down, made by smooth noise (about 3% of tiles; usually around 3 tiles, sometimes over 10; capped at 40 per burst). They look like rock with a subtle damp sheen: darker, cooler, with a few glints. The rock touching a pocket holds the layer's rarest Gem 30% of the time (Basalt Ice Sapphire, Ice Iron Garnet, Iron Magma Ruby, Core Diamond).
+- **Bursting:** drilling into any pocket tile, or blasting through one with the Escape Bore, opens the whole pocket. Its tiles become open space and their water (one tile each) is released.
+- **Where water goes** (in `src/systems/flood.ts`): whole tiles. From where it starts, water reaches every open tile it can get to without climbing and fills the deepest first; each filled tile lets it climb one step. So it fills the lowest part of the Shaft, spreads across floors, runs down side tunnels into deeper holes, and spills from one basin into the next. Drilling into the top of a pocket leaves it full; drilling in at its bottom drains it into your Shaft. Drilling away a Flood's floor or wall lets it flow again. Water that would reach the sky is lost.
+- **In a Flood** the CyberRig moves at 55% sideways, rises at most 230 (dry: 380), sinks at most 170 (so no hard landings), has 60% of gravity held up, and thrusting and drilling burn 1.75× Fuel. Bubbles and splash sounds mark going in and out.
+- **Floods stay** in the save until pumped. The Depot's blue PUMP button clears every Flood for 3 HC per tile (all or nothing). Fuel and Repair now share one row to make room.
+- No Earthquakes yet, so pumping is the only way to clear a Flood.
 
 ## World
 
@@ -83,7 +92,7 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 ## Open questions
 
 - Win condition beyond endless digging?
-- Hazards: lava pockets, cave-ins, dust storms?
+- Hazards: lava pockets, cave-ins, dust storms? (Water Pockets are in.)
 - Monetization (none / ads / one-time purchase)?
 - Art style (pixel art or vector)?
 
@@ -100,3 +109,8 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 | RESCUE_FEE / BROKEN_HULL_REPAIR_BILL | 60 / 120 | Emergency Recall |
 | Gem values | 15, 35, 80, 180, 400, 1000 | weights 1, 1, 2, 2, 3, 3 |
 | First Upgrade prices | 120–150 | about 1–2 full cargo holds |
+| WATER_START_DEPTH / WATER_THRESHOLD | 30 m / 0.88 | about 3% of tiles below 30 m are Water Pocket |
+| WATER_POCKET_MAX / RIM_GEM_CHANCE | 40 / 0.3 | |
+| FLOOD_MOVE_FACTOR / FLOOD_FUEL_FACTOR | 0.55 / 1.75 | |
+| FLOOD_MAX_FALL / FLOOD_MAX_RISE / FLOOD_BUOYANCY | 170 / 230 / 0.6 | |
+| PUMP_PRICE | 3 | HypeCoin per Flood tile |

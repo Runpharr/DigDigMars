@@ -15,6 +15,7 @@ export const EVENTS = {
   upgraded: 'upgraded', // an Upgrade was bought, so the CyberRig's look changes
   fireBore: 'fire-bore', // the Astronaut fired the Escape Bore
   progress: 'progress', // (news: ProgressNews) a Milestone was reached or a Mission finished
+  pumped: 'pumped', // the Depot pumped every Flood dry
 } as const;
 
 export interface Stick {

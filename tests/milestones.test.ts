@@ -35,3 +35,13 @@ describe('Milestones', () => {
     expect(MILESTONES.find((m) => m.id === 'depth-100')?.unlocks).toBe('Escape Bore');
   });
 });
+
+describe('Making a Splash', () => {
+  it('is reached by bursting a Water Pocket', async () => {
+    const { trackProgress } = await import('../src/systems/progress');
+    const p = freshProfile(1);
+    const news = trackProgress(p, { type: 'pocket' });
+    expect(p.pocketsBurst).toBe(1);
+    expect(news.milestones.map((m) => m.id)).toEqual(['pocket-1']);
+  });
+});

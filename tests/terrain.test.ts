@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOULDER_CHANCE_MAX, BOULDER_START_DEPTH, GEMS, LAYERS, NO_GEM_DEPTH } from '../src/config';
-import { boulderChance, cellAt, gemIndex, generateChunk, layerIndexAt } from '../src/systems/terrain';
+import { BOULDER_CHANCE_MAX, BOULDER_START_DEPTH, GEMS, LAYERS, NO_GEM_DEPTH, WATER_START_DEPTH } from '../src/config';
+import { boulderChance, cellAt, gemIndex, generateChunk, isPocket, layerIndexAt, rarestGem } from '../src/systems/terrain';
+import { pocketTiles } from '../src/systems/flood';
 
 const COLS = 15;
 const ROWS = 32;
@@ -126,5 +127,79 @@ describe('terrain', () => {
       }
     }
     expect(found).toBeGreaterThan(0);
+  });
+
+  describe('Water Pockets', () => {
+    const scan = (from: number, to: number, seeds = 20) => {
+      let pockets = 0;
+      let tiles = 0;
+      for (let seed = 0; seed < seeds; seed++) {
+        for (let depth = from; depth < to; depth++) {
+          for (let c = 0; c < COLS; c++) {
+            tiles++;
+            if (cellAt(seed, c, depth).pocket) pockets++;
+          }
+        }
+      }
+      return pockets / tiles;
+    };
+
+    it(`never appear above ${WATER_START_DEPTH} m`, () => {
+      expect(scan(0, WATER_START_DEPTH)).toBe(0);
+    });
+
+    it('are uncommon below that', () => {
+      const share = scan(WATER_START_DEPTH, 400);
+      expect(share).toBeGreaterThan(0.01);
+      expect(share).toBeLessThan(0.06);
+    });
+
+    it('are solid, gem-free and never Boulders, and match isPocket', () => {
+      for (let seed = 0; seed < 5; seed++) {
+        for (let depth = WATER_START_DEPTH; depth < 300; depth++) {
+          for (let c = 0; c < COLS; c++) {
+            const cell = cellAt(seed, c, depth);
+            expect(cell.pocket).toBe(isPocket(seed, c, depth));
+            if (cell.pocket) expect(cell).toMatchObject({ solid: true, boulder: false, gem: null });
+          }
+        }
+      }
+    });
+
+    it("are lined with the layer's rarest Gem", () => {
+      let rim = 0;
+      let rare = 0;
+      for (let seed = 0; seed < 20; seed++) {
+        for (let depth = WATER_START_DEPTH; depth < 300; depth++) {
+          for (let c = 0; c < COLS; c++) {
+            const cell = cellAt(seed, c, depth);
+            if (!cell.solid || cell.pocket || cell.boulder) continue;
+            if (![[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dc, dd]) => isPocket(seed, c + dc, depth + dd))) continue;
+            rim++;
+            if (cell.gem === rarestGem(cell.layer)) rare++;
+          }
+        }
+      }
+      expect(rare / rim).toBeGreaterThan(0.25);
+    });
+
+    it('are mostly a handful of tiles', () => {
+      const sizes: number[] = [];
+      for (let seed = 0; seed < 20; seed++) {
+        const seen = new Set<number>();
+        for (let depth = WATER_START_DEPTH; depth < 300; depth++) {
+          for (let c = 0; c < COLS; c++) {
+            if (seen.has(depth * COLS + c) || !isPocket(seed, c, depth)) continue;
+            const tiles = pocketTiles(c, depth, (cc, dd) => isPocket(seed, cc, dd));
+            tiles.forEach((t) => seen.add(t.depth * COLS + t.col));
+            sizes.push(tiles.length);
+          }
+        }
+      }
+      sizes.sort((a, b) => a - b);
+      const median = sizes[sizes.length >> 1];
+      expect(median).toBeGreaterThanOrEqual(3);
+      expect(median).toBeLessThanOrEqual(15);
+    });
   });
 });

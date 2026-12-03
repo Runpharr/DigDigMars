@@ -33,7 +33,8 @@ export type MissionEvent =
   | { type: 'drill' } // a tile was drilled
   | { type: 'depth'; depth: number } // the CyberRig is this deep (m)
   | { type: 'sell'; value: number } // Gems sold at the Depot
-  | { type: 'haul'; value: number }; // got back to the Surface with this much in the hold
+  | { type: 'haul'; value: number } // got back to the Surface with this much in the hold
+  | { type: 'pocket' }; // a Water Pocket burst (counts for Milestones only)
 
 export function emptyBoard(): MissionBoard {
   return { dayKey: '', daily: [], weekKey: '', weekly: [] };

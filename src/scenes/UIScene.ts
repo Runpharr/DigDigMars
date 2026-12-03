@@ -9,6 +9,7 @@ import {
 } from '../systems/economy';
 import { bossLine, type BossMoment } from '../systems/boss';
 import { buyEscapeBore, escapeBoreUnlocked } from '../systems/escapeBore';
+import { pumpFloods, pumpQuote } from '../systems/flood';
 import type { Profile } from '../systems/profile';
 import { cargoWeight } from '../systems/run';
 import { saveProfile } from '../systems/save';
@@ -243,11 +244,12 @@ export class UIScene extends Phaser.Scene {
     const cargoLine = text(W / 2, 248, 20, '#ffd0a8');
     cargoLine.setWordWrapWidth(W - 100);
 
-    const wide = (y: number, onClick: () => void) => {
-      const b = new Button(this, W / 2, y, W - 120, 82, '', onClick, { fontSize: 28 });
+    const wide = (y: number, onClick: () => void, x = W / 2, width = W - 120, fontSize = 28, fill?: number) => {
+      const b = new Button(this, x, y, width, 82, '', onClick, { fontSize, fill });
       items.push(b);
       return b;
     };
+    const half = (W - 120 - 16) / 2;
 
     const sell = wide(306, () => {
       const earned = sellAll(this.profile);
@@ -259,11 +261,19 @@ export class UIScene extends Phaser.Scene {
     const fuel = wide(394, () => {
       const q = refuel(this.profile, rigStats(this.profile.upgrades));
       after(q.cost === 0 && q.amount > 0 ? 'The Boss spotted you some Fuel.' : undefined);
-    });
-    const fix = wide(482, () => {
+    }, 60 + half / 2, half, 24);
+    const fix = wide(394, () => {
       repair(this.profile, rigStats(this.profile.upgrades));
       after();
-    });
+    }, W - 60 - half / 2, half, 24);
+    const pump = wide(482, () => {
+      const cost = pumpFloods(this.profile);
+      if (cost === null) return;
+      this.game.events.emit(EVENTS.pumped);
+      after(`Floods pumped out! -${cost} HC`);
+      this.say({ kind: 'pumped', cost });
+      sfx.pump();
+    }, W / 2, W - 120, 26, 0x2f6fa8);
 
     text(W / 2, 548, 28).setText('UPGRADES');
     const upgradeRows = UPGRADES.map((def, i) => {
@@ -334,14 +344,19 @@ ${ready} ready!` : 'GOALS');
         const fq = refuelQuote(p, stats);
         const fuelFull = p.fuel >= stats.maxFuel - 0.5;
         fuel
-          .setText(fuelFull ? 'FUEL FULL' : fq.amount === 0 ? 'REFUEL (need HypeCoin)' : fq.cost === 0 ? `FREE FUEL +${fq.amount}` : `REFUEL +${fq.amount}  ${fq.cost} HC`)
+          .setText(fuelFull ? 'FUEL FULL' : fq.amount === 0 ? 'REFUEL\n(need HC)' : fq.cost === 0 ? `FREE FUEL\n+${fq.amount}` : `REFUEL +${fq.amount}\n${fq.cost} HC`)
           .setEnabled(!fuelFull && fq.amount > 0);
 
         const rq = repairQuote(p, stats);
         const hullFull = p.hull >= stats.maxHull - 0.5;
         fix
-          .setText(hullFull ? 'HULL OK' : rq.amount === 0 ? 'REPAIR (need HypeCoin)' : `REPAIR +${rq.amount}  ${rq.cost} HC`)
+          .setText(hullFull ? 'HULL OK' : rq.amount === 0 ? 'REPAIR\n(need HC)' : `REPAIR +${rq.amount}\n${rq.cost} HC`)
           .setEnabled(!hullFull && rq.amount > 0);
+
+        const pq = pumpQuote(p);
+        pump
+          .setText(pq === 0 ? 'NO FLOODS TO PUMP' : `PUMP OUT FLOODS  ${p.water.length} tiles  ${pq} HC`)
+          .setEnabled(pq > 0 && p.hypeCoin >= pq);
 
         for (const row of upgradeRows) {
           const level = p.upgrades[row.def.id];

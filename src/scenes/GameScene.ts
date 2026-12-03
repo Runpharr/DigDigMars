@@ -1,18 +1,20 @@
 import Phaser from 'phaser';
 import {
-  AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, CHUNK_ROWS, GAME_HEIGHT, GAME_WIDTH, GEMS, IMPACT_SAFE_SPEED, LAYERS,
+  AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, CHUNK_ROWS, FLOOD_BUOYANCY, FLOOD_FUEL_FACTOR, FLOOD_MAX_FALL, FLOOD_MAX_RISE,
+  FLOOD_MOVE_FACTOR, FLOOD_THRUST_FACTOR, GAME_HEIGHT, GAME_WIDTH, GEMS, GRAVITY, IMPACT_SAFE_SPEED, LAYERS,
   MAX_DEPTH, MAX_FALL_SPEED, MAX_RISE_SPEED, MOVE_SPEED, PAD_COLS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
   SPAWN_COL, TILE_SIZE, WORLD_COLS,
 } from '../config';
 import { BOSS_FIGURE_H, ROCKET_H } from '../art/bossArt';
 import { RIG_TEX } from '../art/rigArt';
 import { sfx } from '../audio/sfx';
-import { BOULDER_VARIANTS, MASK, ROCK_VARIANTS, TILE } from '../art/tileArt';
+import { BOULDER_VARIANTS, MASK, ROCK_VARIANTS, SOLID_TILES, TILE } from '../art/tileArt';
 import { applyRigLook } from '../entities/rigTexture';
 import { EVENTS, REG, type Stick } from '../events';
 import type { BossMoment } from '../systems/boss';
 import { cargoValue, rigStats } from '../systems/economy';
-import { planEscapeBore } from '../systems/escapeBore';
+import { planEscapeBore, type Spot } from '../systems/escapeBore';
+import { releaseWater, tileKey } from '../systems/flood';
 import type { Profile } from '../systems/profile';
 import { hash3 } from '../systems/rng';
 import {
@@ -22,7 +24,7 @@ import {
 import type { MissionEvent } from '../systems/missions';
 import { hasNews, trackProgress } from '../systems/progress';
 import { saveProfile } from '../systems/save';
-import { cellAt, gemIndex, generateChunk, layerAt, layerIndexAt } from '../systems/terrain';
+import { cellAt, gemIndex, generateChunk, isPocket, layerAt, layerIndexAt } from '../systems/terrain';
 
 const T = TILE_SIZE;
 const ROCKET_X = 12 * T + T / 2; // the Boss parks on the Surface, across from the Depot
@@ -44,6 +46,8 @@ export class GameScene extends Phaser.Scene {
   private back!: Phaser.Tilemaps.TilemapLayer;
   private ground!: Phaser.Tilemaps.TilemapLayer;
   private gems!: Phaser.Tilemaps.TilemapLayer;
+  private waterLayer!: Phaser.Tilemaps.TilemapLayer;
+  private bubbles!: Phaser.GameObjects.Particles.ParticleEmitter;
   private collider!: Phaser.Physics.Arcade.Collider;
   private flame!: Phaser.GameObjects.Particles.ParticleEmitter;
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -59,6 +63,8 @@ export class GameScene extends Phaser.Scene {
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
   private dug = new Set<number>();
+  private wet = new Set<number>(); // Flood tiles
+  private inWater = false;
   private filledChunks = new Set<number>();
   private busy = false; // drilling or being recalled: player input is ignored
   private sideHoldMs = 0;
@@ -90,6 +96,8 @@ export class GameScene extends Phaser.Scene {
   create() {
     this.profile = this.registry.get(REG.profile) as Profile;
     this.dug = new Set(this.profile.dug);
+    this.wet = new Set(this.profile.water);
+    this.inWater = false;
     this.filledChunks.clear();
     this.busy = false;
     this.drill = null;
@@ -108,8 +116,9 @@ export class GameScene extends Phaser.Scene {
     this.back = map.createBlankLayer('back', tiles)!;
     this.ground = map.createBlankLayer('ground', tiles)!;
     this.gems = map.createBlankLayer('gems', tiles)!;
+    this.waterLayer = map.createBlankLayer('water', tiles)!.setDepth(6).setAlpha(0.6); // in front of the CyberRig
     // Register the solid indices first so tiles placed later (as chunks load) collide too.
-    this.ground.setCollision(Array.from({ length: TILE.lastSolid + 1 }, (_, i) => i));
+    this.ground.setCollision(SOLID_TILES);
     this.ensureChunks(0);
 
     // Landing pad over the depot columns
@@ -159,17 +168,33 @@ export class GameScene extends Phaser.Scene {
     });
     this.sparks.setDepth(6);
 
+    this.bubbles = this.add.particles(0, 0, 'pixel', {
+      speedY: { min: -90, max: -40 },
+      speedX: { min: -20, max: 20 },
+      lifespan: 700,
+      scale: { start: 0.8, end: 0.2 },
+      alpha: { start: 0.9, end: 0 },
+      tint: [0xcfeeff, 0x8fd0ff],
+      frequency: 90,
+      emitting: false,
+    });
+    this.bubbles.startFollow(this.rig, 0, -10);
+    this.bubbles.setDepth(7);
+
     // Gets darker with depth; drawn over the world but under the HUD scene
     this.darkness = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2 - CAMERA_LEAD, 'darkness').setScrollFactor(0).setDepth(20).setAlpha(0);
 
     // When an Upgrade is bought, the CyberRig's look changes.
     const onUpgraded = () => applyRigLook(this.rig, this.profile.upgrades);
     const onFireBore = () => this.fireEscapeBore();
+    const onPumped = () => this.pumpedOut();
     this.game.events.on(EVENTS.upgraded, onUpgraded);
     this.game.events.on(EVENTS.fireBore, onFireBore);
+    this.game.events.on(EVENTS.pumped, onPumped);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(EVENTS.upgraded, onUpgraded);
       this.game.events.off(EVENTS.fireBore, onFireBore);
+      this.game.events.off(EVENTS.pumped, onPumped);
     });
 
     const cam = this.cameras.main;
@@ -211,9 +236,11 @@ export class GameScene extends Phaser.Scene {
     const input = this.readInput();
     const onGround = body.blocked.down;
     const weight = cargoWeight(this.profile.cargo);
+    this.updateWater(body);
+    const wet = this.inWater;
 
-    // Hard landings wear down the Hull.
-    if (onGround && !this.wasOnGround && this.prevVy > IMPACT_SAFE_SPEED) {
+    // Hard landings wear down the Hull (water cushions them).
+    if (onGround && !this.wasOnGround && this.prevVy > IMPACT_SAFE_SPEED && !wet) {
       const dmg = impactDamage(this.prevVy);
       damageHull(this.profile, dmg);
       this.cameras.main.shake(160, 0.006 + Math.min(dmg, 40) / 4000);
@@ -225,19 +252,21 @@ export class GameScene extends Phaser.Scene {
     // Thrust (D-pad up)
     const thrusting = input.y < -0.3 && this.profile.fuel > 0;
     if (thrusting) {
-      body.setAccelerationY(-thrustAccel(weight) * Math.min(1, -input.y * 1.25));
-      burnFuel(this.profile, thrustFuel(dt, weight));
+      body.setAccelerationY(-thrustAccel(weight) * (wet ? FLOOD_THRUST_FACTOR : 1) * Math.min(1, -input.y * 1.25));
+      burnFuel(this.profile, thrustFuel(dt, weight) * (wet ? FLOOD_FUEL_FACTOR : 1));
     } else {
       body.setAccelerationY(0);
     }
-    if (body.velocity.y < -MAX_RISE_SPEED) body.setVelocityY(-MAX_RISE_SPEED);
+    const maxRise = wet ? FLOOD_MAX_RISE : MAX_RISE_SPEED;
+    if (body.velocity.y < -maxRise) body.setVelocityY(-maxRise);
+    if (wet && body.velocity.y > FLOOD_MAX_FALL) body.setVelocityY(FLOOD_MAX_FALL); // sinks gently
     this.flame.emitting = thrusting;
     if (thrusting) sfx.thrustStart();
     else sfx.thrustStop();
 
     // Sideways movement
     const ax = Math.abs(input.x);
-    const speed = MOVE_SPEED * (onGround ? 1 : AIR_CONTROL);
+    const speed = MOVE_SPEED * (onGround ? 1 : AIR_CONTROL) * (wet ? FLOOD_MOVE_FACTOR : 1);
     body.setVelocityX(ax > 0.25 ? Math.sign(input.x) * speed * Math.min(1, ax * 1.3) : 0);
     if (input.x !== 0) this.rig.setFlipX(input.x < 0);
 
@@ -390,8 +419,7 @@ export class GameScene extends Phaser.Scene {
 
   private finishDrill(tc: number, tr: number, depth: number, hardness: number) {
     const stats = rigStats(this.profile.upgrades);
-    burnFuel(this.profile, drillFuel(hardness));
-    this.ground.removeTileAt(tc, tr);
+    burnFuel(this.profile, drillFuel(hardness) * (this.inWater ? FLOOD_FUEL_FACTOR : 1));
 
     const gemTile = this.gems.getTileAt(tc, tr);
     if (gemTile) {
@@ -407,17 +435,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    const key = depth * WORLD_COLS + tc;
-    if (!this.dug.has(key)) {
-      this.dug.add(key);
-      this.profile.dug.push(key);
-    }
-    // The new hole and its open neighbours get fresh tunnel edges.
-    this.refreshBack(tc, depth);
-    this.refreshBack(tc - 1, depth);
-    this.refreshBack(tc + 1, depth);
-    this.refreshBack(tc, depth - 1);
-    this.refreshBack(tc, depth + 1);
+    this.openGround([{ col: tc, depth }]);
 
     sfx.drillStop();
     this.track({ type: 'drill' });
@@ -504,18 +522,8 @@ export class GameScene extends Phaser.Scene {
 
     this.time.delayedCall(320, () => {
       cam.flash(500, 255, 240, 220);
-      for (const { col: c, depth: d } of plan.carve) {
-        const key = d * WORLD_COLS + c;
-        if (!this.dug.has(key)) {
-          this.dug.add(key);
-          this.profile.dug.push(key);
-        }
-        this.ground.removeTileAt(c, SKY_ROWS + d);
-        this.gems.removeTileAt(c, SKY_ROWS + d);
-      }
-      for (const { col: c, depth: d } of plan.carve) {
-        for (const [dc, dd] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) this.refreshBack(c + dc, d + dd);
-      }
+      for (const { col: c, depth: d } of plan.carve) this.gems.removeTileAt(c, SKY_ROWS + d);
+      this.openGround(plan.carve);
 
       const { land } = plan;
       this.boreHome = plan.reachesSurface;
@@ -541,6 +549,94 @@ export class GameScene extends Phaser.Scene {
       this.persist();
       // Arriving at the Surface is picked up by afterMove (it opens the Depot) on the next frame.
     });
+  }
+
+  // ---------- Water Pockets and Floods ----------
+
+  /**
+   * Tiles just carved out (drilled, or blasted by the Escape Bore) become open Shaft. Any Water
+   * Pocket they cut into bursts, and any Flood they touch flows into the new space.
+   */
+  private openGround(spots: Spot[]) {
+    const fresh = spots.filter((s) => this.solidAt(s.col, s.depth));
+    const freshKeys = new Set(fresh.map((s) => tileKey(s.col, s.depth)));
+    const seed = this.profile.seed;
+    const change = releaseWater(
+      fresh,
+      this.wet,
+      (c, d) => isPocket(seed, c, d) && !this.dug.has(tileKey(c, d)),
+      (c, d) => !freshKeys.has(tileKey(c, d)) && this.solidAt(c, d),
+    );
+
+    const opened = [...spots, ...change.burst];
+    for (const { col: c, depth: d } of opened) {
+      const key = tileKey(c, d);
+      if (!this.dug.has(key)) {
+        this.dug.add(key);
+        this.profile.dug.push(key);
+      }
+      this.ground.removeTileAt(c, SKY_ROWS + d);
+    }
+    // The new holes and their open neighbours get fresh tunnel edges.
+    for (const { col: c, depth: d } of opened) {
+      for (const [dc, dd] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) this.refreshBack(c + dc, d + dd);
+    }
+
+    if (change.drained.length || change.filled.length) this.profile.water = [...this.wet];
+    for (const { col: c, depth: d } of change.drained) {
+      this.drawWater(c, d);
+      this.drawWater(c, d + 1);
+    }
+    // Let the water pour in visibly, the deepest tiles first.
+    const step = Math.min(40, 1400 / Math.max(1, change.filled.length));
+    change.filled.forEach(({ col: c, depth: d }, i) => {
+      this.time.delayedCall(i * step, () => {
+        if (!this.wet.has(tileKey(c, d))) return;
+        this.waterLayer.putTileAt(TILE.waterTop, c, SKY_ROWS + d);
+        if (this.wet.has(tileKey(c, d + 1))) this.waterLayer.putTileAt(TILE.water, c, SKY_ROWS + d + 1);
+      });
+    });
+
+    if (change.burst.length) {
+      const first = change.burst[0];
+      this.cameras.main.shake(300, 0.006);
+      this.bubbles.explode(24, first.col * T + T / 2, (SKY_ROWS + first.depth) * T + T / 2);
+      sfx.floodBurst(change.burst.length);
+      this.toast('Water Pocket! The Shaft is flooding.', '#8fd0ff');
+      this.track({ type: 'pocket' });
+    }
+  }
+
+  /** Redraw one Flood tile: the water's surface shows where there's no water above. */
+  private drawWater(col: number, depth: number) {
+    if (col < 0 || col >= WORLD_COLS || depth < 0 || depth >= MAX_DEPTH) return;
+    const row = SKY_ROWS + depth;
+    if (!this.wet.has(tileKey(col, depth))) {
+      this.waterLayer.removeTileAt(col, row);
+      return;
+    }
+    this.waterLayer.putTileAt(this.wet.has(tileKey(col, depth - 1)) ? TILE.water : TILE.waterTop, col, row);
+  }
+
+  /** In or out of a Flood: water slows the CyberRig, holds it up and cushions landings. */
+  private updateWater(body: Phaser.Physics.Arcade.Body) {
+    const col = Math.floor(this.rig.x / T);
+    const depth = Math.floor(this.rig.y / T) - SKY_ROWS;
+    const wet = depth >= 0 && this.wet.has(tileKey(col, depth));
+    this.bubbles.emitting = wet;
+    if (wet === this.inWater) return;
+    this.inWater = wet;
+    body.setGravityY(wet ? -GRAVITY * FLOOD_BUOYANCY : 0);
+    this.rig.setMaxVelocity(MOVE_SPEED, wet ? Math.max(FLOOD_MAX_FALL, FLOOD_MAX_RISE) : MAX_FALL_SPEED);
+    if (wet && body.velocity.y > FLOOD_MAX_FALL) body.setVelocityY(FLOOD_MAX_FALL); // splashing in brakes the fall
+    sfx.splash(wet);
+    this.bubbles.explode(10, this.rig.x, this.rig.y - (wet ? 20 : -10));
+  }
+
+  /** The Depot pumped every Flood dry. */
+  private pumpedOut() {
+    for (const key of this.wet) this.waterLayer.removeTileAt(key % WORLD_COLS, SKY_ROWS + Math.floor(key / WORLD_COLS));
+    this.wet.clear();
   }
 
   // ---------- The Boss and his rocket ----------
@@ -633,10 +729,15 @@ export class GameScene extends Phaser.Scene {
       row.forEach((cell, c) => {
         const open = !cell.solid || this.dug.has(depth * WORLD_COLS + c);
         this.back.putTileAt(TILE.back(cell.layer, open ? this.backMask(c, depth) : 0), c, mapRow);
-        if (open) return;
+        if (open) {
+          this.drawWater(c, depth);
+          return;
+        }
         const roll = hash3(seed ^ VARIANT_SALT, c, depth);
         let tileIndex: number;
-        if (cell.boulder) {
+        if (cell.pocket) {
+          tileIndex = TILE.damp(cell.layer);
+        } else if (cell.boulder) {
           tileIndex = TILE.boulder(cell.layer, roll < 0.5 ? 0 : 1);
         } else if (cell.layer > 0 && depth === LAYERS[cell.layer].startDepth) {
           tileIndex = TILE.transition(cell.layer);

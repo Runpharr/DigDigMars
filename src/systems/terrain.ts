@@ -1,8 +1,8 @@
 // Generates a Drill Site's ground from a seed. Pure logic: no Phaser.
 import {
   BOULDER_CHANCE_MAX, BOULDER_CHANCE_PER_M, BOULDER_CHANCE_START, BOULDER_CLUMP_SHARE,
-  BOULDER_START_DEPTH, CAVE_START_DEPTH, CAVE_THRESHOLD, GEMS, LAYERS, NO_GEM_DEPTH,
-  type GemId, type LayerDef,
+  BOULDER_START_DEPTH, CAVE_START_DEPTH, CAVE_THRESHOLD, GEMS, LAYERS, NO_GEM_DEPTH, RIM_GEM_CHANCE,
+  WATER_START_DEPTH, WATER_THRESHOLD, type GemId, type LayerDef,
 } from '../config';
 import { hash3 } from './rng';
 
@@ -10,6 +10,7 @@ export interface Cell {
   layer: number; // index into LAYERS
   solid: boolean;
   boulder: boolean; // solid rock that can't be drilled
+  pocket: boolean; // part of a hidden Water Pocket: looks like damp rock until drilled into
   gem: GemId | null;
 }
 
@@ -17,6 +18,8 @@ const CAVE_SALT = 0x5eedcafe;
 const GEM_SALT = 0x6e3b10c;
 const BOULDER_SALT = 0xb0b1de5;
 const CLUMP_SALT = 0xc1a3b5;
+const WATER_SALT = 0x3a7e5;
+const RIM_SALT = 0x51de;
 
 /** Which layer a depth (0 = the Surface row) belongs to. The last layer goes on forever. */
 export function layerIndexAt(depth: number): number {
@@ -37,9 +40,8 @@ export function boulderChance(depth: number): number {
   return Math.min(BOULDER_CHANCE_MAX, BOULDER_CHANCE_START + (depth - BOULDER_START_DEPTH) * BOULDER_CHANCE_PER_M);
 }
 
-/** Smooth value noise on a 3-tile lattice, 0..1. */
-function caveNoise(seed: number, col: number, depth: number): number {
-  const cell = 3;
+/** Smooth value noise on a `cell`-tile lattice, 0..1. */
+function smoothNoise(seed: number, col: number, depth: number, cell: number): number {
   const gx = col / cell;
   const gy = depth / cell;
   const i = Math.floor(gx);
@@ -48,10 +50,22 @@ function caveNoise(seed: number, col: number, depth: number): number {
   const fy = gy - j;
   const sx = fx * fx * (3 - 2 * fx);
   const sy = fy * fy * (3 - 2 * fy);
-  const at = (a: number, b: number) => hash3(seed ^ CAVE_SALT, a, b);
+  const at = (a: number, b: number) => hash3(seed, a, b);
   const top = at(i, j) + (at(i + 1, j) - at(i, j)) * sx;
   const bottom = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * sx;
   return top + (bottom - top) * sy;
+}
+
+const isCave = (seed: number, col: number, depth: number) =>
+  depth >= CAVE_START_DEPTH && smoothNoise(seed ^ CAVE_SALT, col, depth, 3) > CAVE_THRESHOLD;
+
+/** Is this tile part of a Water Pocket? (Caves win: a pocket never sits in open space.) */
+export function isPocket(seed: number, col: number, depth: number): boolean {
+  return (
+    depth >= WATER_START_DEPTH &&
+    smoothNoise(seed ^ WATER_SALT, col, depth, 4) > WATER_THRESHOLD &&
+    !isCave(seed, col, depth)
+  );
 }
 
 function isBoulder(seed: number, col: number, depth: number): boolean {
@@ -70,14 +84,16 @@ export function cellAt(seed: number, col: number, depth: number): Cell {
   const layer = layerIndexAt(depth);
 
   // Caves: smooth noise above a threshold, so they form irregular pockets rather than speckles or squares.
-  if (depth >= CAVE_START_DEPTH && caveNoise(seed, col, depth) > CAVE_THRESHOLD) {
-    return { layer, solid: false, boulder: false, gem: null };
-  }
-
-  if (isBoulder(seed, col, depth)) return { layer, solid: true, boulder: true, gem: null };
+  if (isCave(seed, col, depth)) return { layer, solid: false, boulder: false, pocket: false, gem: null };
+  if (isPocket(seed, col, depth)) return { layer, solid: true, boulder: false, pocket: true, gem: null };
+  if (isBoulder(seed, col, depth)) return { layer, solid: true, boulder: true, pocket: false, gem: null };
 
   let gem: GemId | null = null;
-  if (depth >= NO_GEM_DEPTH) {
+  const rim = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dc, dd]) => isPocket(seed, col + dc, depth + dd));
+  if (rim && hash3(seed ^ RIM_SALT, col, depth) < RIM_GEM_CHANCE) {
+    // Rock around a Water Pocket often holds the layer's rarest Gem.
+    gem = rarestGem(layer);
+  } else if (depth >= NO_GEM_DEPTH) {
     let roll = hash3(seed ^ GEM_SALT, col, depth);
     for (const { gem: id, chance } of LAYERS[layer].gems) {
       if (roll < chance) {
@@ -87,7 +103,13 @@ export function cellAt(seed: number, col: number, depth: number): Cell {
       roll -= chance;
     }
   }
-  return { layer, solid: true, boulder: false, gem };
+  return { layer, solid: true, boulder: false, pocket: false, gem };
+}
+
+/** The most valuable Gem a layer can hold. */
+export function rarestGem(layer: number): GemId {
+  const value = (id: GemId) => GEMS[gemIndex(id)].value;
+  return LAYERS[layer].gems.map((g) => g.gem).reduce((a, b) => (value(b) > value(a) ? b : a));
 }
 
 /** A block of rows, starting at depth chunkIndex * rows. */

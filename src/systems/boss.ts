@@ -13,7 +13,8 @@ export type BossMoment =
   | { kind: 'upgraded'; name: string }
   | { kind: 'boreBought' }
   | { kind: 'newMissions' } // a new day's (or week's) Missions are on the board
-  | { kind: 'missionClaimed'; reward: number };
+  | { kind: 'missionClaimed'; reward: number }
+  | { kind: 'pumped'; cost: number }; // the Depot pumped the Floods out
 
 const pick = (lines: string[], roll: number) => lines[Math.min(lines.length - 1, Math.floor(roll * lines.length))];
 
@@ -69,6 +70,11 @@ export function bossLine(m: BossMoment, roll: number): string {
       return pick([
         'Fresh jobs on the board! Check GOALS. Synergy!',
         'New Missions are up in GOALS. Do them and I pay. Allegedly.',
+      ], roll);
+    case 'pumped':
+      return pick([
+        `Pumped dry for ${m.cost} HC. Water on Mars! Don't tell the press.`,
+        `${m.cost} HC to pump out water. On Mars. I'd have bottled it.`,
       ], roll);
     case 'missionClaimed':
       return pick([

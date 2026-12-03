@@ -14,9 +14,11 @@ export interface Profile {
   hull: number;
   cargo: Cargo;
   dug: number[]; // tiles carved out of the Shaft, as depth * WORLD_COLS + col
+  water: number[]; // Flood tiles, keyed the same way
   escapeBore: boolean; // carrying an Escape Bore (only one at a time)
   lifetimeMined: number; // HypeCoin value of every Gem ever dug into the cargo hold
   gemsFound: Cargo; // lifetime count of each Gem dug into the hold
+  pocketsBurst: number; // Water Pockets drilled into, ever
   milestones: string[]; // ids of Milestones reached
   missions: MissionBoard; // today's and this week's Missions from the Boss
 }
@@ -32,9 +34,11 @@ export function freshProfile(seed: number): Profile {
     hull: start('hull'),
     cargo: {},
     dug: [],
+    water: [],
     escapeBore: false,
     lifetimeMined: 0,
     gemsFound: {},
+    pocketsBurst: 0,
     milestones: [],
     missions: emptyBoard(),
   };

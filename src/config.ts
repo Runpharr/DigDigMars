@@ -26,6 +26,19 @@ export const BOULDER_CHANCE_MAX = 0.1;
 export const BOULDER_CLUMP_SHARE = 0.3; // extra chance that a boulder spreads over a 2x2 block
 export const BOULDER_BUMP_SPEED = 200; // pushing into a Boulder faster than this rattles the CyberRig
 
+// ---- Water Pockets and Floods ----
+export const WATER_START_DEPTH = 30; // no Water Pockets above this
+export const WATER_THRESHOLD = 0.88; // pocket noise above this is a Water Pocket
+export const WATER_POCKET_MAX = 40; // tiles; a bigger blob bursts in pieces
+export const RIM_GEM_CHANCE = 0.3; // rock touching a pocket holds the layer's rarest Gem this often
+export const FLOOD_MOVE_FACTOR = 0.55; // sideways speed in a Flood
+export const FLOOD_MAX_FALL = 170; // sinks slowly: no hard landings under water
+export const FLOOD_MAX_RISE = 230;
+export const FLOOD_BUOYANCY = 0.6; // share of gravity the water holds up
+export const FLOOD_THRUST_FACTOR = 0.8;
+export const FLOOD_FUEL_FACTOR = 1.75; // thrusting and drilling in a Flood burn this much more Fuel
+export const PUMP_PRICE = 3; // HypeCoin per tile of Flood pumped out at the Depot
+
 // ---- CyberRig movement ----
 export const RIG_SIZE = 52; // fits through a one-tile Shaft
 export const GRAVITY = 900;
