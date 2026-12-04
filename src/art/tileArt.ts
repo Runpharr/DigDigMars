@@ -146,8 +146,17 @@ function tileOrigin(index: number): [number, number] {
   return [(index % TILESET_COLS) * S, Math.floor(index / TILESET_COLS) * S];
 }
 
+let fieldCanvas: HTMLCanvasElement | null = null;
+function fieldCtx(): CanvasRenderingContext2D {
+  if (!fieldCanvas) {
+    fieldCanvas = document.createElement('canvas');
+    fieldCanvas.width = fieldCanvas.height = S;
+  }
+  return fieldCanvas.getContext('2d')!;
+}
+
 function putField(ctx: CanvasRenderingContext2D, index: number, pixel: (x: number, y: number) => RGB) {
-  const img = ctx.createImageData(S, S);
+  const img = fieldCtx().createImageData(S, S);
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
       const c = pixel(x, y);
@@ -159,7 +168,10 @@ function putField(ctx: CanvasRenderingContext2D, index: number, pixel: (x: numbe
     }
   }
   const [ox, oy] = tileOrigin(index);
-  ctx.putImageData(img, ox, oy);
+  // putImageData ignores the canvas transform, so go through a tile-sized canvas and drawImage,
+  // which the tileset's scale (RENDER_SCALE) applies to: smooth noise upscales cleanly.
+  fieldCtx().putImageData(img, 0, 0);
+  ctx.drawImage(fieldCanvas!, ox, oy);
 }
 
 /** Pebbles and chips inside a tile, kept away from the edges so they never break the seams. */

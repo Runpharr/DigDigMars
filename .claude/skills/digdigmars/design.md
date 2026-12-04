@@ -144,4 +144,4 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 - The canvas is drawn at RENDER_SCALE (2) times the 720x1280 layout, and every camera zooms by 2 (menus and UI with a top-left origin, the game camera centred so follow and bounds work as before). Layout coordinates are unchanged everywhere.
 - Text renders at 2x (a one-line wrap of the text factory in main.ts). The CyberRig, Boss, portrait and rocket textures are drawn at 2x and shown at half scale; the D-pad converts touches with the camera.
 - The darkness is now a world object on the CyberRig instead of a screen overlay.
-- Not yet: the terrain tileset is still drawn at 64 px per tile, so rock and Gems are upscaled. Doubling it needs the tilemap at 128 px tiles with half-scale layers and the tile art drawn at 2x.
+- The terrain tileset is drawn at 2x too: the tilemap uses 128 px tiles on layers scaled by 1/2, so a tile still covers 64 world pixels and all tile lookups are unchanged. Vector parts (Gems, pebbles, cracks, Rubble, water, struts) draw sharp at 2x; the smooth noise rock is computed at 64 px and scaled up.

@@ -115,13 +115,17 @@ export class GameScene extends Phaser.Scene {
     this.makeBoss();
 
     // Terrain: a background wall, the drillable ground, and Gems on top
-    const map = this.make.tilemap({ tileWidth: T, tileHeight: T, width: WORLD_COLS, height: SKY_ROWS + MAX_DEPTH });
-    const tiles = map.addTilesetImage('tiles', 'tiles', T, T, 0, 0)!;
-    this.back = map.createBlankLayer('back', tiles)!;
-    this.braces = map.createBlankLayer('braces', tiles)!;
-    this.ground = map.createBlankLayer('ground', tiles)!;
-    this.gems = map.createBlankLayer('gems', tiles)!;
-    this.waterLayer = map.createBlankLayer('water', tiles)!.setDepth(6).setAlpha(0.6); // in front of the CyberRig
+    // The tileset is drawn at RENDER_SCALE for sharpness, so the map uses tiles that big and every
+    // layer is scaled back down: a tile still covers T world pixels.
+    const TT = T * RENDER_SCALE;
+    const map = this.make.tilemap({ tileWidth: TT, tileHeight: TT, width: WORLD_COLS, height: SKY_ROWS + MAX_DEPTH });
+    const tiles = map.addTilesetImage('tiles', 'tiles', TT, TT, 0, 0)!;
+    const layer = (name: string) => map.createBlankLayer(name, tiles)!.setScale(1 / RENDER_SCALE);
+    this.back = layer('back');
+    this.braces = layer('braces');
+    this.ground = layer('ground');
+    this.gems = layer('gems');
+    this.waterLayer = layer('water').setDepth(6).setAlpha(0.6); // in front of the CyberRig
     // Register the solid indices first so tiles placed later (as chunks load) collide too.
     this.ground.setCollision(SOLID_TILES);
     this.ensureChunks(0);

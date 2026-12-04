@@ -32,8 +32,12 @@ export class PreloadScene extends Phaser.Scene {
     sfx.setMode(loadSettings(window.localStorage).sound);
     sfx.attach(this.sound);
 
-    const tiles = this.textures.createCanvas('tiles', TILESET_COLS * TILE_SIZE, TILESET_ROWS * TILE_SIZE)!;
-    drawTileset(tiles.getContext());
+    // Drawn at RENDER_SCALE: the tilemap uses tiles this big on layers scaled back down.
+    const tiles = this.textures.createCanvas('tiles', TILESET_COLS * TILE_SIZE * RENDER_SCALE, TILESET_ROWS * TILE_SIZE * RENDER_SCALE)!;
+    const tctx = tiles.getContext();
+    tctx.scale(RENDER_SCALE, RENDER_SCALE);
+    tctx.imageSmoothingQuality = 'high';
+    drawTileset(tctx);
     tiles.refresh();
 
     ensureRigTexture(this, (profile as Profile).upgrades);
