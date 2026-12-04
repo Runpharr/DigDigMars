@@ -3,6 +3,9 @@
 // ---- Screen (portrait base resolution) ----
 export const GAME_WIDTH = 720;
 export const GAME_HEIGHT = 1280;
+// The canvas is drawn at this multiple of the layout size, and every camera zooms by it, so phones
+// get real detail instead of a stretched 720-wide picture. Layout coordinates stay 720x1280.
+export const RENDER_SCALE = 2;
 export const SAFE_MARGIN = 48; // keep UI this far from the top and bottom edges
 export const MIN_TAP = 88; // smallest tap target
 

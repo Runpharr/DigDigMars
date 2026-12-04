@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, GRAVITY } from './config';
+import { GAME_HEIGHT, GAME_WIDTH, GRAVITY, RENDER_SCALE } from './config';
 import { REG } from './events';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -8,12 +8,21 @@ import { UIScene } from './scenes/UIScene';
 import type { Profile } from './systems/profile';
 import { saveProfile } from './systems/save';
 
+// Text is drawn to its own canvas: render it at RENDER_SCALE too, or the zoomed cameras blur it.
+const factory = Phaser.GameObjects.GameObjectFactory.prototype as unknown as {
+  text: (x: number, y: number, text: string | string[], style?: Phaser.Types.GameObjects.Text.TextStyle) => Phaser.GameObjects.Text;
+};
+const addText = factory.text;
+factory.text = function (x, y, text, style) {
+  return addText.call(this, x, y, text, { resolution: RENDER_SCALE, ...style });
+};
+
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'app',
   backgroundColor: '#1a0d0a',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
+  width: GAME_WIDTH * RENDER_SCALE,
+  height: GAME_HEIGHT * RENDER_SCALE,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 4 }, // two thumbs on the D-pad, plus buttons
   render: { roundPixels: true },

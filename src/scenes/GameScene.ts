@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import {
-  AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, DARKNESS_SCALE, CHUNK_ROWS, FLOOD_BUOYANCY, FLOOD_FUEL_FACTOR, FLOOD_MAX_FALL, FLOOD_MAX_RISE,
-  FLOOD_MOVE_FACTOR, FLOOD_THRUST_FACTOR, GAME_HEIGHT, GAME_WIDTH, GEMS, GRAVITY, IMPACT_SAFE_SPEED, LAYERS,
+  AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, DARKNESS_SCALE, RENDER_SCALE, CHUNK_ROWS, FLOOD_BUOYANCY, FLOOD_FUEL_FACTOR, FLOOD_MAX_FALL, FLOOD_MAX_RISE,
+  FLOOD_MOVE_FACTOR, FLOOD_THRUST_FACTOR, GEMS, GRAVITY, IMPACT_SAFE_SPEED, LAYERS,
   MAX_DEPTH, MAX_FALL_SPEED, MOVE_SPEED, SIDE_ACCEL, SIDE_DECEL, CORNER_ASSIST_SPEED, PAD_COLS, RUBBLE_HARDNESS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
   SPAWN_COL, TILE_SIZE, WORLD_COLS,
 } from '../config';
@@ -187,7 +187,7 @@ export class GameScene extends Phaser.Scene {
     this.bubbles.setDepth(7);
 
     // Gets darker with depth; drawn over the world but under the HUD scene
-    this.darkness = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2 - CAMERA_LEAD, 'darkness').setScrollFactor(0).setDepth(20).setAlpha(0).setScale(DARKNESS_SCALE);
+    this.darkness = this.add.image(0, 0, 'darkness').setDepth(20).setAlpha(0).setScale(DARKNESS_SCALE); // in the world, on the CyberRig
 
     // When an Upgrade is bought, the CyberRig's look changes.
     const onUpgraded = () => applyRigLook(this.rig, this.profile.upgrades);
@@ -206,6 +206,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     const cam = this.cameras.main;
+    cam.setZoom(RENDER_SCALE); // centred origin: follow and bounds work as before
     cam.setBounds(0, 0, worldW, worldH);
     cam.startFollow(this.rig, true, 0.15, 0.15);
     cam.setFollowOffset(0, -CAMERA_LEAD); // keep the CyberRig above centre, to see more ground below
@@ -325,8 +326,7 @@ export class GameScene extends Phaser.Scene {
 
   /** The dark deepens with depth, and the CyberRig's circle of light goes wherever it is on screen. */
   private updateDarkness(depth: number) {
-    const cam = this.cameras.main;
-    this.darkness.setAlpha(darknessAt(depth)).setPosition(this.rig.x - cam.scrollX, this.rig.y - cam.scrollY);
+    this.darkness.setAlpha(darknessAt(depth)).setPosition(this.rig.x, this.rig.y);
   }
 
   /** Bookkeeping after the CyberRig moves: depth, chunks, Recall, arriving at the Surface. */
@@ -742,8 +742,8 @@ export class GameScene extends Phaser.Scene {
   // ---------- The Boss and his rocket ----------
 
   private makeBoss() {
-    this.rocket = this.add.image(ROCKET_X, ROCKET_LANDED_Y, 'rocket').setDepth(3);
-    this.boss = this.add.image(ROCKET_X - 86, SKY_ROWS * T - BOSS_FIGURE_H / 2, 'boss-figure').setDepth(3);
+    this.rocket = this.add.image(ROCKET_X, ROCKET_LANDED_Y, 'rocket').setDepth(3).setScale(1 / RENDER_SCALE);
+    this.boss = this.add.image(ROCKET_X - 86, SKY_ROWS * T - BOSS_FIGURE_H / 2, 'boss-figure').setDepth(3).setScale(1 / RENDER_SCALE);
     this.rocketFlame = this.add.particles(0, 0, 'pixel', {
       speed: { min: 80, max: 220 },
       angle: { min: 70, max: 110 },

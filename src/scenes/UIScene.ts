@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, GAME_HEIGHT, GAME_WIDTH, MAX_DEPTH, QUAKE_WARN_RUNS, SAFE_MARGIN, TILE_SIZE, UPGRADES, BRACE_STEP, type GemId, type UpgradeId,
+  DEPOT_CLOSE_LOCK_MS, ESCAPE_BORE_ARM_MS, ESCAPE_BORE_PRICE, ESCAPE_BORE_RISE, ESCAPE_BORE_UNLOCK_DEPTH, GAME_HEIGHT, GAME_WIDTH, MAX_DEPTH, RENDER_SCALE, QUAKE_WARN_RUNS, SAFE_MARGIN, TILE_SIZE, UPGRADES, BRACE_STEP, type GemId, type UpgradeId,
 } from '../config';
 import { EVENTS, REG } from '../events';
 import {
@@ -59,6 +59,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   create() {
+    this.cameras.main.setZoom(RENDER_SCALE).setOrigin(0, 0);
     this.profile = this.registry.get(REG.profile) as Profile;
     this.registry.set(REG.shopOpen, false);
     this.shopRefresh = [];
@@ -226,7 +227,7 @@ export class UIScene extends Phaser.Scene {
     };
 
     // The Boss runs the Depot, and has opinions.
-    items.push(this.add.image(92, 128, 'boss-portrait'));
+    items.push(this.add.image(92, 128, 'boss-portrait').setScale(1 / RENDER_SCALE));
     const bubble = this.add.graphics();
     bubble.fillStyle(0xffe9cf, 1);
     bubble.fillRoundedRect(162, 60, W - 162 - 150, 128, 18);
@@ -242,7 +243,7 @@ export class UIScene extends Phaser.Scene {
     }).setOrigin(0, 0.5);
     items.push(this.bossText);
     // Your CyberRig as it looks now; it changes as you buy Upgrades.
-    const preview = this.add.image(W - 95, 112, ensureRigTexture(this, this.profile.upgrades)).setScale(1.5);
+    const preview = this.add.image(W - 95, 112, ensureRigTexture(this, this.profile.upgrades)).setScale(1.5 / RENDER_SCALE);
     items.push(preview);
     const coins = text(W / 2, 216, 24, '#ffe066');
     const cargoLine = text(W / 2, 248, 20, '#ffd0a8');

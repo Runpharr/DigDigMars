@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config';
 import { REG } from '../events';
 import type { Profile } from '../systems/profile';
 import { Button } from '../ui/Button';
@@ -11,6 +11,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    this.cameras.main.setZoom(RENDER_SCALE).setOrigin(0, 0);
     const cx = GAME_WIDTH / 2;
     const profile = this.registry.get(REG.profile) as Profile;
 

@@ -138,3 +138,10 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 - Buttons are rounded with a soft shadow and sheen, in a bold system sans-serif (UI_FONT) instead of Arial Black; disabled ones fade instead of turning grey.
 - The Depot holds only selling and services (Sell, Refuel, Repair, Pump, Brace, the Earthquake countdown) plus UPGRADES, GOALS and DIG!. The five Upgrades and the Escape Bore live on their own UPGRADES page with a BACK button.
 - Sound: the drill is a soft low rumble with a gentle chunky pulse that carries over back-to-back tiles (it used to buzz and restart every tile). Square and saw waves are now triangle, and all effects pass through a 4.2 kHz roll-off and a compressor.
+
+## Sharper rendering (2026-12-03)
+
+- The canvas is drawn at RENDER_SCALE (2) times the 720x1280 layout, and every camera zooms by 2 (menus and UI with a top-left origin, the game camera centred so follow and bounds work as before). Layout coordinates are unchanged everywhere.
+- Text renders at 2x (a one-line wrap of the text factory in main.ts). The CyberRig, Boss, portrait and rocket textures are drawn at 2x and shown at half scale; the D-pad converts touches with the camera.
+- The darkness is now a world object on the CyberRig instead of a screen overlay.
+- Not yet: the terrain tileset is still drawn at 64 px per tile, so rock and Gems are upscaled. Doubling it needs the tilemap at 128 px tiles with half-scale layers and the tile art drawn at 2x.

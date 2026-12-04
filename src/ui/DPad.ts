@@ -17,7 +17,7 @@ export class DPad {
   private parts: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
-    scene: Phaser.Scene,
+    private scene: Phaser.Scene,
     private cx: number,
     private cy: number,
     private size: number, // distance from centre to the end of an arm
@@ -67,8 +67,14 @@ export class DPad {
     if (!visible) this.release();
   }
 
+  /** Where a pointer is in layout coordinates (the canvas is drawn at RENDER_SCALE). */
+  private at(p: Phaser.Input.Pointer) {
+    return this.scene.cameras.main.getWorldPoint(p.x, p.y);
+  }
+
   private onDown(p: Phaser.Input.Pointer) {
-    if (!this.enabled || this.thumbs.has(p.id) || !this.zone.contains(p.x, p.y)) return;
+    const { x, y } = this.at(p);
+    if (!this.enabled || this.thumbs.has(p.id) || !this.zone.contains(x, y)) return;
     this.track(p);
   }
 
@@ -82,7 +88,8 @@ export class DPad {
   }
 
   private track(p: Phaser.Input.Pointer) {
-    this.thumbs.set(p.id, dpadDirection(p.x - this.cx, p.y - this.cy, this.size * 0.16));
+    const { x, y } = this.at(p);
+    this.thumbs.set(p.id, dpadDirection(x - this.cx, y - this.cy, this.size * 0.16));
     this.update();
   }
 

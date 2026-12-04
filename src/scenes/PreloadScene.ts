@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DARKNESS_SCALE, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config';
+import { DARKNESS_SCALE, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, TILE_SIZE } from '../config';
 import {
   BOSS_FIGURE_H, BOSS_FIGURE_W, BOSS_PORTRAIT, drawBossFigure, drawBossPortrait, drawRocket, ROCKET_H, ROCKET_W,
 } from '../art/bossArt';
@@ -45,9 +45,12 @@ export class PreloadScene extends Phaser.Scene {
     this.scene.start('Menu');
   }
 
+  /** Art drawn at RENDER_SCALE for sharpness; images using it are shown at 1 / RENDER_SCALE. */
   private makeCanvas(key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
-    const tex = this.textures.createCanvas(key, w, h)!;
-    draw(tex.getContext());
+    const tex = this.textures.createCanvas(key, w * RENDER_SCALE, h * RENDER_SCALE)!;
+    const ctx = tex.getContext();
+    ctx.scale(RENDER_SCALE, RENDER_SCALE);
+    draw(ctx);
     tex.refresh();
   }
 
