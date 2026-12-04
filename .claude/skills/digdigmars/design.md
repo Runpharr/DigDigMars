@@ -38,7 +38,7 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 - **Carved tunnels:** dug tiles and caves get a jagged rock lip and soft shadow on every side that touches rock, recalculated as you dig. Layer boundaries are jagged instead of straight lines.
 - **Caves** are now irregular blobs from smooth noise (about 5% of tiles from 10 m down) instead of 2×2 squares. This reshapes caves in existing saves; dug tiles stay dug.
 - **Darkness:** the dig darkens from 4 m down to 88% at about 130 m, leaving a lit circle around the CyberRig.
-- **The CyberRig changes with Upgrades** (art in `src/art/rigArt.ts`):
+- **The CyberRig changes with Upgrades** (art in `src/art/rigArt.ts`; redrawn 2026-12-03 with metal shading, a glass cockpit with the helmeted Astronaut, a headlight, a drill collar and fluted bit):
   - Drill Speed: the bit goes steel → bronze → gold → diamond (glows) → plasma (glows), getting longer with more grooves.
   - Fuel Tank: red side tanks, 1 small pair → bigger pair → a second pair below → glowing gauges.
   - Cargo Hold: the hopper on top gets wider and taller, with a yellow rim and Gem glints in bigger holds.
