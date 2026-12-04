@@ -61,7 +61,7 @@ describe('planEscapeBore', () => {
     const plan = planEscapeBore(6, MAX_DEPTH - 1, allSolid);
     expect(plan.reachesSurface).toBe(true);
     expect(plan.carve.length).toBe(MAX_DEPTH - 1);
-    expect(ESCAPE_BORE_PRICE).toBe(2000);
+    expect(ESCAPE_BORE_PRICE).toBe(1250);
   });
 
   it('never carves the landing pad', () => {

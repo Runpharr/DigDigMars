@@ -26,6 +26,8 @@ class Sfx {
   private mode: SoundMode = 'all';
 
   private drill: { gain: GainNode; stop: () => void } | null = null;
+  private drillTune: ((hardness: number) => void) | null = null;
+  private drillStopTimer: number | undefined;
   private thrust: { gain: GainNode; stop: () => void } | null = null;
   private musicTimer: number | undefined;
   private nextBarAt = 0;
@@ -39,9 +41,16 @@ class Sfx {
     this.ctx = ctx;
     this.master = ctx.createGain();
     this.master.connect(ctx.destination);
+    // Effects go through a gentle top-end roll-off and a compressor: softer, and no sudden loud spikes.
     this.fx = ctx.createGain();
     this.fx.gain.value = 0.55;
-    this.fx.connect(this.master);
+    const soften = ctx.createBiquadFilter();
+    soften.type = 'lowpass';
+    soften.frequency.value = 4200;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20;
+    comp.ratio.value = 4;
+    this.fx.connect(soften).connect(comp).connect(this.master);
     this.musicFilter = ctx.createBiquadFilter();
     this.musicFilter.type = 'lowpass';
     this.musicFilter.frequency.value = 2400;
@@ -65,7 +74,8 @@ class Sfx {
     this.fx.gain.setTargetAtTime(mode === 'off' ? 0 : 0.55, t, 0.05);
     this.music.gain.setTargetAtTime(mode === 'all' ? 0.16 : 0, t, 0.3);
     if (mode === 'off') {
-      this.drillStop();
+      this.drill?.stop();
+      this.drill = null;
       this.thrustStop();
     }
   }
@@ -142,39 +152,58 @@ class Sfx {
 
   // ---------- the dig ----------
 
-  /** Grinding while drilling; harder rock grinds lower and rougher. */
+  /**
+   * A soft, low rumble while drilling, with a gentle chunky pulse; harder rock rumbles lower and
+   * slower. It carries on across back-to-back tiles (drillStop waits a moment) instead of stuttering.
+   */
   drillStart(hardness: number) {
     if (!this.on) return;
-    this.drillStop();
+    if (this.drill) {
+      window.clearTimeout(this.drillStopTimer);
+      this.drillTune?.(hardness);
+      return;
+    }
     const ctx = this.ctx!;
+    let tune: (h: number) => void = () => {};
     this.drill = this.loop((out) => {
-      const grind = ctx.createBufferSource();
-      grind.buffer = this.noiseBuffer;
-      grind.loop = true;
-      const band = ctx.createBiquadFilter();
-      band.type = 'bandpass';
-      band.frequency.value = 900 / Math.sqrt(hardness);
-      band.Q.value = 2.5;
-      grind.connect(band).connect(out);
+      const rumble = ctx.createBufferSource();
+      rumble.buffer = this.noiseBuffer;
+      rumble.loop = true;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 0.7;
+      const pulse = ctx.createGain(); // the chunk-chunk of the bit biting rock
+      pulse.gain.value = 0.75;
+      const lfo = ctx.createOscillator();
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = 0.25;
+      lfo.connect(lfoDepth).connect(pulse.gain);
+      rumble.connect(lp).connect(pulse).connect(out);
 
-      const motor = ctx.createOscillator();
-      motor.type = 'sawtooth';
-      motor.frequency.value = 70 + 20 / hardness;
-      const motorGain = ctx.createGain();
-      motorGain.gain.value = 0.25;
-      const wobble = ctx.createOscillator();
-      wobble.frequency.value = 18;
-      const wobbleDepth = ctx.createGain();
-      wobbleDepth.gain.value = 8;
-      wobble.connect(wobbleDepth).connect(motor.frequency);
-      motor.connect(motorGain).connect(out);
-      return [grind, motor, wobble];
-    }, 0.32);
+      const hum = ctx.createOscillator();
+      hum.type = 'sine';
+      const humGain = ctx.createGain();
+      humGain.gain.value = 0.35;
+      hum.connect(humGain).connect(out);
+      tune = (h) => {
+        const t = ctx.currentTime;
+        lp.frequency.setTargetAtTime(420 / Math.sqrt(h), t, 0.05);
+        lfo.frequency.setTargetAtTime(7 / Math.sqrt(h), t, 0.05);
+        hum.frequency.setTargetAtTime(48 + 14 / h, t, 0.05);
+      };
+      tune(hardness);
+      return [rumble, lfo, hum];
+    }, 0.22);
+    this.drillTune = tune;
   }
 
   drillStop() {
-    this.drill?.stop();
-    this.drill = null;
+    if (!this.drill) return;
+    window.clearTimeout(this.drillStopTimer);
+    this.drillStopTimer = window.setTimeout(() => {
+      this.drill?.stop();
+      this.drill = null;
+    }, 180);
   }
 
   /** The thruster's roar while flying up. */
@@ -215,8 +244,8 @@ class Sfx {
 
   cargoFull() {
     if (!this.on || this.throttle('full', 600)) return;
-    this.tone(140, 0.18, { wave: 'square', vol: 0.12 });
-    this.tone(110, 0.25, { wave: 'square', vol: 0.12, delay: 0.16 });
+    this.tone(140, 0.18, { wave: 'triangle', vol: 0.12 });
+    this.tone(110, 0.25, { wave: 'triangle', vol: 0.12, delay: 0.16 });
   }
 
   /** A Water Pocket bursts: a crack, then a rushing gush. */
@@ -240,7 +269,7 @@ class Sfx {
   /** The pumps at the Depot. */
   pump() {
     if (!this.on) return;
-    for (let i = 0; i < 3; i++) this.tone(180, 0.16, { wave: 'square', vol: 0.12, slideTo: 120, delay: i * 0.18 });
+    for (let i = 0; i < 3; i++) this.tone(180, 0.16, { wave: 'triangle', vol: 0.12, slideTo: 120, delay: i * 0.18 });
     this.noise(0.7, { vol: 0.25, freq: 600, slideTo: 2000, type: 'bandpass', delay: 0.05 });
   }
 
@@ -248,7 +277,7 @@ class Sfx {
   quake() {
     if (!this.on) return;
     this.noise(2.2, { vol: 0.6, freq: 160, slideTo: 60, type: 'lowpass' });
-    this.tone(55, 1.8, { wave: 'sawtooth', vol: 0.18, slideTo: 38 });
+    this.tone(55, 1.8, { wave: 'triangle', vol: 0.18, slideTo: 38 });
     this.noise(1.6, { vol: 0.3, freq: 700, slideTo: 250, q: 0.7, type: 'bandpass', delay: 0.2 });
     for (let i = 0; i < 7; i++) this.noise(0.07, { vol: 0.2, freq: 1800 + Math.random() * 1500, type: 'highpass', delay: 0.3 + i * 0.22 + Math.random() * 0.1 });
   }
@@ -256,13 +285,13 @@ class Sfx {
   /** Steel Supports going in. */
   brace() {
     if (!this.on) return;
-    for (let i = 0; i < 2; i++) this.tone(820, 0.1, { wave: 'square', vol: 0.12, slideTo: 760, delay: i * 0.16 });
+    for (let i = 0; i < 2; i++) this.tone(820, 0.1, { wave: 'triangle', vol: 0.12, slideTo: 760, delay: i * 0.16 });
     this.noise(0.12, { vol: 0.2, freq: 2800, type: 'highpass', delay: 0.02 });
   }
 
   boulder() {
     if (!this.on || this.throttle('boulder', 260)) return;
-    this.tone(320, 0.12, { wave: 'square', vol: 0.12, slideTo: 180 });
+    this.tone(320, 0.12, { wave: 'triangle', vol: 0.12, slideTo: 180 });
     this.noise(0.12, { vol: 0.25, freq: 3500, type: 'highpass' });
   }
 
@@ -276,32 +305,32 @@ class Sfx {
     const k = Math.min(1, 0.45 + damage / 40); // bigger hits are louder
     this.noise(0.28, { vol: 0.55 * k, freq: 1800, q: 0.8, type: 'bandpass' }); // crunch
     this.noise(0.12, { vol: 0.35 * k, freq: 4000, type: 'highpass' }); // scrape
-    this.tone(430, 0.4, { wave: 'square', vol: 0.16 * k, slideTo: 260 }); // clang
+    this.tone(430, 0.4, { wave: 'triangle', vol: 0.16 * k, slideTo: 260 }); // clang
     this.tone(610, 0.3, { wave: 'triangle', vol: 0.2 * k, slideTo: 380 });
     this.tone(240, 0.3, { wave: 'sine', vol: 0.4 * k, slideTo: 90 }); // body of the thud
-    this.tone(880, 0.1, { wave: 'square', vol: 0.11, delay: 0.22 }); // damage alarm
-    this.tone(660, 0.14, { wave: 'square', vol: 0.11, delay: 0.36 });
+    this.tone(880, 0.1, { wave: 'triangle', vol: 0.11, delay: 0.22 }); // damage alarm
+    this.tone(660, 0.14, { wave: 'triangle', vol: 0.11, delay: 0.36 });
   }
 
   lowFuel() {
     if (!this.on) return;
-    for (let i = 0; i < 3; i++) this.tone(880, 0.09, { wave: 'square', vol: 0.1, delay: i * 0.16 });
+    for (let i = 0; i < 3; i++) this.tone(880, 0.09, { wave: 'triangle', vol: 0.1, delay: i * 0.16 });
   }
 
   recall() {
     if (!this.on) return;
-    for (let i = 0; i < 4; i++) this.tone(i % 2 ? 520 : 700, 0.18, { wave: 'sawtooth', vol: 0.12, delay: i * 0.2 });
+    for (let i = 0; i < 4; i++) this.tone(i % 2 ? 520 : 700, 0.18, { wave: 'triangle', vol: 0.12, delay: i * 0.2 });
   }
 
   boreArm() {
     if (!this.on) return;
-    this.tone(600, 0.12, { wave: 'square', vol: 0.1, slideTo: 900 });
+    this.tone(600, 0.12, { wave: 'triangle', vol: 0.1, slideTo: 900 });
   }
 
   /** The Escape Bore: a rising charge, then a big blast. */
   boreFire() {
     if (!this.on) return;
-    this.tone(80, 0.35, { wave: 'sawtooth', vol: 0.25, slideTo: 600 });
+    this.tone(80, 0.35, { wave: 'triangle', vol: 0.25, slideTo: 600 });
     this.noise(1.4, { vol: 0.5, freq: 200, slideTo: 6000, delay: 0.3 });
     this.tone(60, 0.8, { wave: 'sine', vol: 0.5, slideTo: 30, delay: 0.3 });
   }
@@ -316,12 +345,12 @@ class Sfx {
 
   click() {
     if (!this.on) return;
-    this.tone(1200, 0.04, { wave: 'square', vol: 0.06 });
+    this.tone(1200, 0.04, { wave: 'triangle', vol: 0.06 });
   }
 
   sell() {
     if (!this.on) return;
-    [0, 2, 4, 7].forEach((s, i) => this.tone(note(10 + s), 0.18, { wave: 'square', vol: 0.08, delay: i * 0.07 }));
+    [0, 2, 4, 7].forEach((s, i) => this.tone(note(10 + s), 0.18, { wave: 'triangle', vol: 0.08, delay: i * 0.07 }));
     this.tone(note(17), 0.5, { wave: 'triangle', vol: 0.15, delay: 0.3 });
   }
 
@@ -335,7 +364,7 @@ class Sfx {
     if (!this.on || this.throttle('talk', 300)) return;
     const n = 5 + Math.floor(Math.random() * 4);
     for (let i = 0; i < n; i++) {
-      this.tone(note(8 + Math.floor(Math.random() * 5)), 0.06, { wave: 'square', vol: 0.06, delay: i * 0.075 });
+      this.tone(note(8 + Math.floor(Math.random() * 5)), 0.06, { wave: 'triangle', vol: 0.06, delay: i * 0.075 });
     }
   }
 

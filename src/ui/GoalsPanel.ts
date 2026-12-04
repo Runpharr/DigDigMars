@@ -7,7 +7,7 @@ import { Button } from './Button';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
-const FONT = 'Arial Black, Arial, sans-serif';
+import { UI_FONT as FONT } from '../config';
 const BAR_W = 380;
 
 interface MissionRow {
@@ -37,7 +37,7 @@ export class GoalsPanel {
     items.push(scene.add.rectangle(W / 2, H / 2, W - 40, H - SAFE_MARGIN * 2, 0x1f1030, 0.98).setStrokeStyle(4, 0xb06bff));
 
     const text = (x: number, y: number, size: number, color: string, originX = 0) => {
-      const t = scene.add.text(x, y, '', { fontFamily: FONT, fontSize: `${size}px`, color }).setOrigin(originX, 0.5);
+      const t = scene.add.text(x, y, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: `${size}px`, color }).setOrigin(originX, 0.5);
       items.push(t);
       return t;
     };

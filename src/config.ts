@@ -82,7 +82,7 @@ export const FREE_FUEL_FLOOR = 30; // the Boss tops Fuel up to this, free, when 
 export const AUTOSAVE_MS = 10_000;
 
 // ---- Escape Bore: a one-use blast straight up, Gems and all ----
-export const ESCAPE_BORE_PRICE = 2000; // HypeCoin
+export const ESCAPE_BORE_PRICE = 1250; // HypeCoin
 export const ESCAPE_BORE_RISE = MAX_DEPTH; // m bored upward: the whole world, so it always reaches the Surface (lower it to stop deep bores short)
 export const ESCAPE_BORE_UNLOCK_DEPTH = 100; // m; the Depot sells it once you've been this deep
 export const ESCAPE_BORE_ARM_MS = 2000; // tap BORE, then tap again within this long to fire
@@ -157,10 +157,25 @@ export interface UpgradeDef {
   unit: string;
 }
 
+export const UPGRADE_LEVELS = 50;
+const PRICE_GROWTH = 1.15; // each level costs this much more than the last
+
+/** UPGRADE_LEVELS stat values from `start` to `end`, growing by the same factor each level. */
+const curve = (start: number, end: number, decimals = 0) =>
+  Array.from({ length: UPGRADE_LEVELS }, (_, i) => {
+    const v = start * (end / start) ** (i / (UPGRADE_LEVELS - 1));
+    return Math.round(v * 10 ** decimals) / 10 ** decimals;
+  });
+/** Prices for levels 1..UPGRADE_LEVELS-1, from `first`, rounded to 5 HC. */
+const priced = (first: number) => Array.from({ length: UPGRADE_LEVELS - 1 }, (_, i) => Math.round((first * PRICE_GROWTH ** i) / 5) * 5);
+
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'drill', name: 'Drill Speed', levels: [1, 1.35, 1.8, 2.4, 3.2], prices: [150, 450, 1200, 3000], unit: 'x' },
-  { id: 'fuel', name: 'Fuel Tank', levels: [100, 150, 220, 320, 460], prices: [120, 400, 1100, 2800], unit: '' },
-  { id: 'cargo', name: 'Cargo Hold', levels: [10, 16, 25, 38, 55], prices: [150, 450, 1200, 3000], unit: '' },
-  { id: 'hull', name: 'Hull', levels: [100, 150, 220, 320, 450], prices: [120, 400, 1100, 2800], unit: '' },
-  { id: 'jets', name: 'Jets', levels: [380, 460, 560, 680, 820], prices: [150, 450, 1200, 3000], unit: 'px/s' }, // top climb speed
+  { id: 'drill', name: 'Drill Speed', levels: curve(1, 6, 2), prices: priced(150), unit: 'x' },
+  { id: 'fuel', name: 'Fuel Tank', levels: curve(100, 1500), prices: priced(120), unit: '' },
+  { id: 'cargo', name: 'Cargo Hold', levels: curve(10, 120), prices: priced(150), unit: '' },
+  { id: 'hull', name: 'Hull', levels: curve(100, 1500), prices: priced(120), unit: '' },
+  { id: 'jets', name: 'Jets', levels: curve(380, 900), prices: priced(150), unit: 'px/s' }, // top climb speed
 ];
+
+// ---- UI ----
+export const UI_FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif'; // drawn bold

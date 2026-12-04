@@ -58,7 +58,7 @@ describe('save', () => {
     const fresh = freshProfile(10);
     expect(p.seed).toBe(10);
     expect(p.hypeCoin).toBe(0);
-    expect(p.upgrades.drill).toBe(4);
+    expect(p.upgrades.drill).toBe(49); // clamped to the top level
     expect(p.upgrades.fuel).toBe(0);
     expect(p.cargo).toEqual({ rustQuartz: 2 });
     expect(p.dug).toEqual([1, 4]);

@@ -23,7 +23,7 @@ import { claimableCount, refreshMissions, missionText } from '../systems/mission
 import { hasNews, trackProgress, type ProgressNews } from '../systems/progress';
 import { ensureRigTexture } from '../entities/rigTexture';
 
-const FONT = 'Arial Black, Arial, sans-serif';
+import { UI_FONT as FONT } from '../config';
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
 
@@ -46,6 +46,7 @@ export class UIScene extends Phaser.Scene {
   private boreButton!: Button;
   private boreArmedUntil = 0;
   private shop!: Phaser.GameObjects.Container;
+  private upgradesView!: Phaser.GameObjects.Container;
   private digButton!: Button;
   private goalsButton!: Button;
   private goals!: GoalsPanel;
@@ -141,7 +142,7 @@ export class UIScene extends Phaser.Scene {
     const top = SAFE_MARGIN;
     this.add.rectangle(W / 2, top + 70, W - 40, 140, 0x000000, 0.5).setStrokeStyle(2, 0xffffff, 0.15);
     const label = (x: number, y: number, text: string) =>
-      this.add.text(x, y, text, { fontFamily: FONT, fontSize: '24px', color: '#ffe2c4' }).setOrigin(0, 0.5);
+      this.add.text(x, y, text, { fontFamily: FONT, fontStyle: 'bold', fontSize: '24px', color: '#ffe2c4' }).setOrigin(0, 0.5);
 
     label(40, top + 36, 'FUEL');
     this.fuelBar = this.makeBar(125, top + 36, 200);
@@ -149,7 +150,7 @@ export class UIScene extends Phaser.Scene {
     this.hullBar = this.makeBar(440, top + 36, 240);
 
     const stat = (x: number) =>
-      this.add.text(x, top + 100, '', { fontFamily: FONT, fontSize: '30px', color: '#ffffff' }).setOrigin(0, 0.5);
+      this.add.text(x, top + 100, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '30px', color: '#ffffff' }).setOrigin(0, 0.5);
     this.cargoText = stat(40);
     this.depthText = stat(290);
     this.coinText = stat(420);
@@ -183,7 +184,7 @@ export class UIScene extends Phaser.Scene {
     this.toastY = (this.toastY + 1) % 4;
     const t = this.add
       .text(W / 2, y, message, {
-        fontFamily: FONT,
+        fontFamily: FONT, fontStyle: 'bold',
         fontSize: '32px',
         color,
         stroke: '#000000',
@@ -205,6 +206,8 @@ export class UIScene extends Phaser.Scene {
 
   private makeShop() {
     const items: Phaser.GameObjects.GameObject[] = [];
+    const upItems: Phaser.GameObjects.GameObject[] = []; // the Upgrades page
+    let into = items; // which page new parts go on
     const save = () => saveProfile(window.localStorage, this.profile);
     const after = (msg?: string) => {
       save();
@@ -216,9 +219,9 @@ export class UIScene extends Phaser.Scene {
     items.push(this.add.rectangle(W / 2, H / 2, W - 40, H - SAFE_MARGIN * 2, 0x2a130b, 0.97).setStrokeStyle(4, 0xff7a1a));
 
     const text = (x: number, y: number, size: number, color = '#ffe2c4', origin = 0.5) => {
-      const t = this.add.text(x, y, '', { fontFamily: FONT, fontSize: `${size}px`, color, align: 'center' });
+      const t = this.add.text(x, y, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: `${size}px`, color, align: 'center' });
       t.setOrigin(origin, 0.5);
-      items.push(t);
+      into.push(t);
       return t;
     };
 
@@ -246,32 +249,28 @@ export class UIScene extends Phaser.Scene {
     cargoLine.setWordWrapWidth(W - 100);
 
     const wide = (y: number, onClick: () => void, x = W / 2, width = W - 120, fontSize = 28, fill?: number) => {
-      const b = new Button(this, x, y, width, 82, '', onClick, { fontSize, fill });
-      items.push(b);
+      const b = new Button(this, x, y, width, 96, '', onClick, { fontSize, fill });
+      into.push(b);
       return b;
     };
-    const half = (W - 120 - 16) / 2;
-    // Upgrade rows, then the Escape Bore, packed above GOALS and DIG!
-    const ROW_TOP = 600;
-    const ROW_STEP = 90;
-    const ROW_BUTTON_H = 88;
+    const half = (W - 120 - 20) / 2;
 
-    const sell = wide(306, () => {
+    const sell = wide(330, () => {
       const earned = sellAll(this.profile);
       after(`Sold for ${earned} HypeCoin!`);
       this.say({ kind: 'sold', earned });
       sfx.sell();
       this.track(trackProgress(this.profile, { type: 'sell', value: earned }));
     });
-    const fuel = wide(394, () => {
+    const fuel = wide(450, () => {
       const q = refuel(this.profile, rigStats(this.profile.upgrades));
       after(q.cost === 0 && q.amount > 0 ? 'The Boss spotted you some Fuel.' : undefined);
     }, 60 + half / 2, half, 24);
-    const fix = wide(394, () => {
+    const fix = wide(450, () => {
       repair(this.profile, rigStats(this.profile.upgrades));
       after();
     }, W - 60 - half / 2, half, 24);
-    const pump = wide(482, () => {
+    const pump = wide(570, () => {
       const cost = pumpFloods(this.profile);
       if (cost === null) return;
       this.game.events.emit(EVENTS.pumped);
@@ -279,7 +278,7 @@ export class UIScene extends Phaser.Scene {
       this.say({ kind: 'pumped', cost });
       sfx.pump();
     }, 60 + half / 2, half, 22, 0x2f6fa8);
-    const brace = wide(482, () => {
+    const brace = wide(570, () => {
       const cost = buyBrace(this.profile);
       if (cost === null) return;
       this.game.events.emit(EVENTS.braced);
@@ -288,8 +287,19 @@ export class UIScene extends Phaser.Scene {
       sfx.brace();
     }, W - 60 - half / 2, half, 22, 0x8a6514);
 
-    text(70, 540, 28, '#ffe2c4', 0).setText('UPGRADES');
-    const quakeLine = text(W - 60, 540, 22, '#ffd0a8', 1);
+    const quakeLine = text(W / 2, 660, 22, '#ffd0a8');
+    const upgradesButton = wide(780, () => upView.setVisible(true), W / 2, W - 120, 32, 0x2e8b57);
+    upgradesButton.setText('UPGRADES');
+
+    // ---- The Upgrades page: five Upgrades and the Escape Bore, with room to breathe ----
+    into = upItems;
+    upItems.push(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.01).setInteractive()); // blocks taps behind
+    upItems.push(this.add.rectangle(W / 2, H / 2, W - 40, H - SAFE_MARGIN * 2, 0x2a130b, 1).setStrokeStyle(4, 0xff7a1a));
+    text(W / 2, 110, 40, '#ffffff').setText('UPGRADES');
+    const upCoins = text(W / 2, 165, 26, '#ffe066');
+    const ROW_TOP = 270;
+    const ROW_STEP = 135;
+    const ROW_BUTTON_H = 100;
     const upgradeRows = UPGRADES.map((def, i) => {
       const y = ROW_TOP + i * ROW_STEP;
       const name = text(70, y - 16, 28, '#ffffff', 0);
@@ -302,7 +312,7 @@ export class UIScene extends Phaser.Scene {
           sfx.upgrade();
         }
       }, { fill: 0x2e8b57, fontSize: 28 });
-      items.push(buy);
+      upItems.push(buy);
       return { def, name, detail, buy };
     });
 
@@ -317,7 +327,11 @@ export class UIScene extends Phaser.Scene {
         sfx.upgrade();
       }
     }, { fill: 0x8e44ad, fontSize: 28 });
-    items.push(boreBuy);
+    upItems.push(boreBuy);
+    upItems.push(new Button(this, W / 2, H - SAFE_MARGIN - 80, W - 120, 110, 'BACK', () => upView.setVisible(false), { fill: 0x6b5a50, fontSize: 36 }));
+    const upView = this.add.container(0, 0, upItems).setDepth(101).setVisible(false);
+    this.upgradesView = upView;
+    into = items;
 
     // GOALS (Missions and Milestones) beside DIG!
     this.goalsButton = new Button(this, 60 + 105, H - SAFE_MARGIN - 80, 210, 110, 'GOALS', () => this.goals.show(), {
@@ -349,6 +363,7 @@ export class UIScene extends Phaser.Scene {
 ${ready} ready!` : 'GOALS');
         const stats = rigStats(p.upgrades);
         preview.setTexture(ensureRigTexture(this, p.upgrades));
+        upCoins.setText(`${Math.floor(p.hypeCoin)} HC to spend`);
         coins.setText(`${Math.floor(p.hypeCoin)} HC  ·  Deepest ${p.deepest} m  ·  Mined ${Math.floor(p.lifetimeMined)} HC`);
         cargoLine.setText(this.describeCargo());
 
@@ -386,7 +401,7 @@ ${ready} ready!` : 'GOALS');
           const level = p.upgrades[row.def.id];
           const price = upgradePrice(row.def.id, level);
           const now = this.formatStat(row.def.id, row.def.levels[level]);
-          row.name.setText(`${row.def.name}  Lv ${level + 1}`);
+          row.name.setText(`${row.def.name}  Lv ${level + 1}/${row.def.levels.length}`);
           row.detail.setText(price === null ? `${now} (max)` : `${now} → ${this.formatStat(row.def.id, row.def.levels[level + 1])}`);
           row.buy.setText(price === null ? 'MAX' : `${price} HC`).setEnabled(price !== null && p.hypeCoin >= price);
         }
@@ -472,6 +487,7 @@ ${ready} ready!` : 'GOALS');
   private closeShop() {
     if (!this.shop.visible || this.time.now < this.closeLockedUntil) return;
     this.goals.hide();
+    this.upgradesView.setVisible(false);
     this.shop.setVisible(false);
     this.dpad.setVisible(true);
     this.dpad.enabled = true;

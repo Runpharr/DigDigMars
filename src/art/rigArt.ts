@@ -22,12 +22,20 @@ const HULL = [
   { body: '#26262b', trim: '#ffd23f', line: '#000000', rivets: true, plates: true },
 ];
 
-/** A stable texture key for a set of Upgrade levels. */
-export function rigTextureKey(u: Upgrades): string {
+/** Upgrades run to 50 levels; the art has 5 looks (0-4). The first buy shows a change, then every 12 levels. */
+const tier = (level: number) => (level <= 0 ? 0 : Math.min(4, 1 + Math.floor((level - 1) / 12)));
+const looks = (u: Upgrades): Upgrades => ({
+  drill: tier(u.drill), fuel: tier(u.fuel), cargo: tier(u.cargo), hull: tier(u.hull), jets: tier(u.jets),
+});
+
+/** A stable texture key for a set of Upgrade levels (one per look, not per level). */
+export function rigTextureKey(levels: Upgrades): string {
+  const u = looks(levels);
   return `rig-${u.drill}${u.fuel}${u.cargo}${u.hull}${u.jets}`;
 }
 
-export function drawRig(ctx: CanvasRenderingContext2D, u: Upgrades) {
+export function drawRig(ctx: CanvasRenderingContext2D, levels: Upgrades) {
+  const u = looks(levels);
   const S = RIG_TEX;
   const bit = BIT[Math.min(u.drill, BIT.length - 1)];
   const hull = HULL[Math.min(u.hull, HULL.length - 1)];

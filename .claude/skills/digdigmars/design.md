@@ -50,7 +50,7 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 ## Escape Bore (2026-12-02, built from GLOSSARY.md)
 
 - **Unlock:** the Depot sells it only once you've been 100 m deep; before that its row says "Reach 100 m to unlock" (playtest change, 2026-12-02).
-- **Buying:** 2,000 HypeCoin (was 300; changed 2026-12-03) at the Depot, in its own row under the Upgrades. Only one can be carried; the row says LOADED while you have it. It's kept in the save.
+- **Buying:** 1,250 HypeCoin (was 300, then 2,000; changed 2026-12-03) at the Depot, in its own row under the Upgrades. Only one can be carried; the row says LOADED while you have it. It's kept in the save.
 - **Firing:** a purple BORE button shows underground while carrying one (where DEPOT sits at the Surface). Tap once to arm it (it says FIRE! for 2 seconds), then tap again to fire, so a stray tap can't waste it. Keyboard: B twice.
 - **Effect** (animated since 2026-12-03): a shake and a flash, then you watch the CyberRig bore straight up its column (0.9–4.5 s depending on depth; the camera keeps up, rock dust in the layer's colour, a grinding roar), carving the new Shaft as it goes through everything: rock, Boulders, Rubble and Water Pockets. It pops out at the Surface and hops onto the Depot's pad, with all its Gems, Fuel and Hull untouched, and the Depot opens as on any landing. Gems in its path are destroyed.
   - It always reaches the Surface now (ESCAPE_BORE_RISE is the whole world's depth). The older capped behaviour below is still in the code: set ESCAPE_BORE_RISE back to 500 to bring it back.
@@ -119,7 +119,7 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 | FUEL_PRICE / REPAIR_PRICE | 0.6 / 1 | HypeCoin per unit |
 | RESCUE_FEE / BROKEN_HULL_REPAIR_BILL | 60 / 120 | Emergency Recall |
 | Gem values | 15, 35, 80, 180, 400, 1000 | weights 1, 1, 2, 2, 3, 3 |
-| First Upgrade prices | 120–150 | about 1–2 full cargo holds |
+| Upgrades | 50 levels each (UPGRADE_LEVELS) | stats on a smooth curve: Drill 1→6x, Fuel 100→1500, Cargo 10→120, Hull 100→1500, Jets 380→900; prices start 120–150 and grow 15% a level (top level about 123k HC). The rig art has 5 looks: one at the first buy, then a new one every 12 levels. |
 | Jets (top climb speed) | 380, 460, 560, 680, 820 px/s | thrust scales with it (THRUST_ACCEL at BASE_RISE_SPEED 380); Fuel per second is unchanged, so faster climbs cost less Fuel per metre. Floods still cap the climb at FLOOD_MAX_RISE. |
 | WATER_START_DEPTH / WATER_THRESHOLD | 30 m / 0.88 | about 3% of tiles below 30 m are Water Pocket |
 | WATER_POCKET_MAX / RIM_GEM_CHANCE | 40 / 0.3 | |
@@ -128,7 +128,13 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 | PUMP_PRICE | 3 | HypeCoin per Flood tile |
 | MOVE_SPEED / SIDE_ACCEL / SIDE_DECEL | 175 / 900 / 2000 | sideways px/s and px/s² |
 | CORNER_ASSIST_SPEED | 240 | px/s |
-| ESCAPE_BORE_PRICE / ESCAPE_BORE_RISE | 2000 / MAX_DEPTH | always reaches the Surface |
+| ESCAPE_BORE_PRICE / ESCAPE_BORE_RISE | 1250 / MAX_DEPTH | always reaches the Surface |
 | QUAKE_MIN_RUNS / QUAKE_MAX_RUNS / QUAKE_WARN_RUNS | 6 / 10 / 2 | Runs between Earthquakes; the first is after 10 |
 | QUAKE_FILL_CHANCE / RUBBLE_HARDNESS | 0.85 / 0.5 | |
 | BRACE_STEP / BRACE_PRICE | 20 m / 100 | section k costs BRACE_PRICE × (k + 1) |
+
+## Look, feel and sound pass (2026-12-03, playtest)
+
+- Buttons are rounded with a soft shadow and sheen, in a bold system sans-serif (UI_FONT) instead of Arial Black; disabled ones fade instead of turning grey.
+- The Depot holds only selling and services (Sell, Refuel, Repair, Pump, Brace, the Earthquake countdown) plus UPGRADES, GOALS and DIG!. The five Upgrades and the Escape Bore live on their own UPGRADES page with a BACK button.
+- Sound: the drill is a soft low rumble with a gentle chunky pulse that carries over back-to-back tiles (it used to buzz and restart every tile). Square and saw waves are now triangle, and all effects pass through a 4.2 kHz roll-off and a compressor.
