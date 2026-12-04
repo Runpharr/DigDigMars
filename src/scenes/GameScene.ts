@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  AIR_CONTROL, AUTOSAVE_MS, CAMERA_LEAD, DARKNESS_SCALE, RENDER_SCALE, CHUNK_ROWS, FLOOD_BUOYANCY, FLOOD_FUEL_FACTOR, FLOOD_MAX_FALL, FLOOD_MAX_RISE,
+  AIR_CONTROL, AUTOSAVE_MS, CAVEIN_COOLDOWN_MS, CAVEIN_WARNING_MS, CAMERA_LEAD, DARKNESS_SCALE, RENDER_SCALE, CHUNK_ROWS, FLOOD_BUOYANCY, FLOOD_FUEL_FACTOR, FLOOD_MAX_FALL, FLOOD_MAX_RISE,
   FLOOD_MOVE_FACTOR, FLOOD_THRUST_FACTOR, GEMS, GRAVITY, IMPACT_SAFE_SPEED, LAYERS,
   MAX_DEPTH, MAX_FALL_SPEED, MOVE_SPEED, SIDE_ACCEL, SIDE_DECEL, CORNER_ASSIST_SPEED, PAD_COLS, RUBBLE_HARDNESS, SIDE_DRILL_DELAY_MS, SKY_ROWS,
   SPAWN_COL, TILE_SIZE, WORLD_COLS,
@@ -17,6 +17,7 @@ import { planEscapeBore, type Spot } from '../systems/escapeBore';
 import { releaseWater, tileKey } from '../systems/flood';
 import type { Profile } from '../systems/profile';
 import { endRun } from '../systems/quake';
+import { caveInChance, collapse, pickCaveIn } from '../systems/caveIn';
 import { hash3 } from '../systems/rng';
 import {
   burnFuel, cargoWeight, damageHull, drillFuel, drillTimeMs, emergencyRecall, impactDamage,
@@ -62,6 +63,8 @@ export class GameScene extends Phaser.Scene {
   private bossHere = true; // the rocket is parked at the Surface
   private runStartDeepest = 0;
   private boreHome = false; // this arrival came from an Escape Bore
+  private caveInAt = -Infinity; // when the last cave-in started (scene time)
+  private caveInPending = false; // dust is falling: tiles are about to come down
   private trackedDepth = 0; // deepest point this Run already counted towards Missions
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
@@ -304,6 +307,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.prevVy = body.velocity.y;
+    this.maybeCaveIn(delta);
     this.afterMove(stats.maxFuel, onGround);
 
     this.saveTimer += delta;
@@ -880,6 +884,63 @@ export class GameScene extends Phaser.Scene {
       const depth = Math.floor(key / WORLD_COLS);
       if (this.filledChunks.has(Math.floor(depth / CHUNK_ROWS))) this.drawStrut(key % WORLD_COLS, depth);
     }
+  }
+
+  // ---------- Cave-ins ----------
+
+  /** Deep down, now and then, the Shaft just above the CyberRig starts to give way. */
+  private maybeCaveIn(delta: number) {
+    const depth = Math.floor(this.rig.y / T) - SKY_ROWS;
+    if (depth < 1 || this.caveInPending || this.time.now - this.caveInAt < CAVEIN_COOLDOWN_MS) return;
+    if (Math.random() >= caveInChance(depth + 1) * (delta / 1000)) return;
+    const col = Math.floor(this.rig.x / T);
+    const spots = pickCaveIn(col, depth, (c, d) => this.dug.has(tileKey(c, d)), this.profile.bracedTo, Math.random);
+    if (spots) this.startCaveIn(spots);
+  }
+
+  /** Dust and a rumble first, then the tiles come down as Rubble (never onto the CyberRig itself). */
+  private startCaveIn(spots: Spot[]) {
+    this.caveInPending = true;
+    this.caveInAt = this.time.now;
+    const top = Math.min(...spots.map((s) => s.depth));
+    const bottom = Math.max(...spots.map((s) => s.depth));
+    const col = spots[0].col;
+    const dust = this.add.particles(0, 0, 'pixel', {
+      x: { min: col * T + 4, max: col * T + T - 4 },
+      y: { min: (SKY_ROWS + top) * T, max: (SKY_ROWS + bottom + 1) * T },
+      speedY: { min: 60, max: 180 },
+      gravityY: 300,
+      lifespan: 900,
+      scale: { start: 1, end: 0.3 },
+      tint: layerAt(bottom).color,
+      frequency: 25,
+    }).setDepth(5);
+    this.cameras.main.shake(CAVEIN_WARNING_MS, 0.004);
+    sfx.caveIn();
+    this.toast('Cave-in! Rock coming down above you!', '#ffb347');
+
+    this.time.delayedCall(CAVEIN_WARNING_MS, () => {
+      dust.stop();
+      this.time.delayedCall(1000, () => dust.destroy());
+      this.caveInPending = false;
+      const body = this.rig.body as Phaser.Physics.Arcade.Body;
+      const rigTop = Math.floor(body.top / T) - SKY_ROWS;
+      const rigBottom = Math.floor((body.bottom - 1) / T) - SKY_ROWS;
+      const fall = spots.filter((s) => !(s.col === Math.floor(this.rig.x / T) && s.depth >= rigTop && s.depth <= rigBottom));
+      if (!fall.length) return;
+      collapse(this.profile, fall);
+      this.dug = new Set(this.profile.dug);
+      this.rubble = new Set(this.profile.rubble);
+      this.wet = new Set(this.profile.water);
+      for (const { col: c, depth: d } of fall) {
+        this.drawTile(c, d);
+        this.drawWater(c, d + 1);
+        for (const [dc, dd] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) this.refreshBack(c + dc, d + dd);
+      }
+      this.cameras.main.shake(250, 0.01);
+      sfx.boulder();
+      this.persist();
+    });
   }
 
   // ---------- Earthquakes ----------

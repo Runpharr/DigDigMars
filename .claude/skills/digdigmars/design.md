@@ -145,3 +145,10 @@ Terms follow [GLOSSARY.md](../../../GLOSSARY.md); where this file says "ore" or 
 - Text renders at 2x (a one-line wrap of the text factory in main.ts). The CyberRig, Boss, portrait and rocket textures are drawn at 2x and shown at half scale; the D-pad converts touches with the camera.
 - The darkness is now a world object on the CyberRig instead of a screen overlay.
 - The terrain tileset is drawn at 2x too: the tilemap uses 128 px tiles on layers scaled by 1/2, so a tile still covers 64 world pixels and all tile lookups are unchanged. Vector parts (Gems, pebbles, cracks, Rubble, water, struts) draw sharp at 2x; the smooth noise rock is computed at 64 px and scaled up.
+
+## Cave-ins (2026-12-03, built from GLOSSARY.md)
+
+- Rules in `src/systems/caveIn.ts`. During a Run, from 40 m down, a cave-in can start: the chance per second grows 0.006% per m below 40 m (about one every 4-5 minutes at 100 m, every 2 minutes near 200 m; at most 1% a second), with at least 45 s between them.
+- 2-4 tiles of dug Shaft in the CyberRig's column, starting a row or two above its head and within 8 rows, collapse into Rubble. Braced tiles never collapse. Any Flood water in them is gone.
+- 1.5 s of warning first: dust falling from those tiles in the layer's colour, a rumble, a shake and a toast. Tiles the CyberRig is in when they fall are skipped, so it is never buried.
+- Rubble drills at half hardness, so a cave-in costs time and Fuel rather than trapping you.

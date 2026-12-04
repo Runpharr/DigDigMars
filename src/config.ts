@@ -51,6 +51,16 @@ export const RUBBLE_HARDNESS = 0.5; // share of the layer's hardness (drill time
 export const BRACE_STEP = 20; // m of Shaft braced per purchase, from the Surface down
 export const BRACE_PRICE = 100; // HypeCoin for the first section; section k costs this * (k + 1)
 
+// ---- Cave-ins: the Shaft above the CyberRig collapsing during a Run ----
+export const CAVEIN_START_DEPTH = 40; // m; none shallower
+export const CAVEIN_CHANCE_PER_M = 0.00006; // chance per second, per m below the start depth
+export const CAVEIN_CHANCE_MAX = 0.01; // per second, at most
+export const CAVEIN_COOLDOWN_MS = 45_000; // at least this long between cave-ins
+export const CAVEIN_WARNING_MS = 1500; // falling dust and a rumble before the tiles come down
+export const CAVEIN_MIN_TILES = 2;
+export const CAVEIN_MAX_TILES = 4;
+export const CAVEIN_MAX_ABOVE = 8; // rows above the CyberRig a cave-in can reach
+
 // ---- CyberRig movement ----
 export const RIG_SIZE = 52; // fits through a one-tile Shaft
 export const GRAVITY = 900;

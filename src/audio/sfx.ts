@@ -273,6 +273,13 @@ class Sfx {
     this.noise(0.7, { vol: 0.25, freq: 600, slideTo: 2000, type: 'bandpass', delay: 0.05 });
   }
 
+  /** A cave-in starting: a short, low rumble and pebbles trickling down. */
+  caveIn() {
+    if (!this.on) return;
+    this.noise(1.4, { vol: 0.45, freq: 220, slideTo: 90, type: 'lowpass' });
+    for (let i = 0; i < 6; i++) this.noise(0.06, { vol: 0.15, freq: 1600 + Math.random() * 1200, type: 'bandpass', q: 2, delay: 0.15 + i * 0.2 + Math.random() * 0.1 });
+  }
+
   /** An Earthquake: a deep, long rumble with rocks clattering down. */
   quake() {
     if (!this.on) return;
